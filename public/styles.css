@@ -201,3 +201,22 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 .name-form input {margin-top:0;text-align:center;font-size:18px;min-height:54px}
 .page-create .credits {margin-top:auto;padding-top:30px}
 @media (max-width:340px) {.page-create header .logo,.page-setup header .logo,.page-setupName header .logo {font-size:22px}.watch-card {min-height:150px}}
+
+/* Sala grupal: invitación compacta, resumen y estados */
+.group-lobby .invite-compact {display:flex;align-items:center;gap:12px;padding:12px 13px;border:1px solid var(--line);border-radius:18px;background:var(--panel);margin-bottom:16px}
+.invite-copy-text {flex:1;min-width:0}
+.invite-copy-text b {font-size:14px}
+.invite-url {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--muted);margin-top:5px}
+.copy-invite {flex:none;display:flex;align-items:center;justify-content:center;gap:6px;min-height:54px;padding:10px 12px;border-radius:999px;color:var(--accent-ink);background:var(--accent);font-family:var(--display);font-weight:800;font-size:13px;border:1px solid var(--accent)}
+.copy-invite svg {width:17px;height:17px;flex:none}
+.copy-invite.copied {color:var(--accent);background:transparent}
+.sr-only {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.lobby-duration b,.lobby-participants h2 {font-size:15px;font-weight:700}
+.lobby-duration span {text-align:right;font-weight:700;font-size:15px}
+.lobby-participants h2 {margin:0;font-family:var(--body)}
+.lobby-participants {margin-bottom:4px}
+.lobby-participants .tag {font-variant-numeric:tabular-nums}
+.group-lobby .secondary.outline {background:transparent;border:1px solid var(--accent);color:var(--accent)}
+.group-lobby .lobby-details .divider {margin:14px 0}
+.group-lobby .lobby-details .person>div:nth-child(2) {min-width:0;overflow-wrap:anywhere}
+.group-lobby .lobby-details .status {white-space:nowrap;flex:none}

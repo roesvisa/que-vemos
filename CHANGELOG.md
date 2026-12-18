@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.3.3 — 2026-12-18
+
+Sala grupal simplificada: invitación compacta con copia directa, duración y contador junto a participantes, acciones contextuales y preferencias.
+
 ## 1.3.2 — 2026-12-18
 
 Modo acompañado: nombre y duración en pantallas separadas, nombre centrado y navegación hacia atrás con datos conservados.
