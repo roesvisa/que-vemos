@@ -125,7 +125,10 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 .page-vote main {min-height:0}
 .page-vote .vote-progress {margin-bottom:10px}
 .page-vote .vote-heading {margin-bottom:8px}
-.movie-card {position:relative;border-radius:var(--radius);overflow:hidden;background:var(--panel);border:1px solid var(--line);touch-action:pan-y;user-select:none;transition:transform .19s,opacity .19s;flex:1;min-height:0;isolation:isolate}
+.movie-deck {position:relative;flex:1;min-height:0;isolation:isolate}
+.movie-card {position:absolute;inset:0;border-radius:var(--radius);overflow:hidden;background:var(--panel);border:1px solid var(--line);touch-action:pan-y;user-select:none;transition:transform .22s ease-out;min-height:0;isolation:isolate;will-change:transform}
+.movie-front {z-index:2}
+.movie-next {z-index:1;pointer-events:none;transform:translate3d(0,8px,0) scale(.97)}
 .swipe-stamp {position:absolute;top:22px;z-index:3;padding:7px 14px;border-radius:12px;border:2.5px solid;font-family:var(--display);font-weight:800;font-size:18px;letter-spacing:.04em;pointer-events:none;opacity:0;background:rgba(9,13,22,.72);backdrop-filter:blur(6px)}
 .stamp-yes {left:18px;color:var(--accent);border-color:var(--accent);transform:rotate(-12deg)}
 .stamp-no {right:18px;color:var(--danger);border-color:var(--danger);transform:rotate(12deg)}
@@ -141,9 +144,9 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 .movie-info .pills {margin-bottom:8px}
 .movie-info .pill {background:rgba(20,27,45,.76);border-color:rgba(142,155,181,.38)}
 .movie-info p {font-size:13px;margin:0;line-height:1.45;color:#E3E9F4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.read-more {background:none;color:var(--accent);padding:8px 0 0;font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:28px}
+.read-more {display:inline-block;background:none;color:var(--accent);padding:8px 0 0;font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:28px}
 .vote {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;flex:none}
-.vote button {min-height:54px;border-radius:999px;font-family:var(--display);font-weight:800;font-size:17px;letter-spacing:.025em;display:flex;align-items:center;justify-content:center;gap:10px}
+.vote button {min-height:54px;min-width:0;padding:0 10px;white-space:nowrap;border-radius:999px;font-family:var(--display);font-weight:800;font-size:clamp(13px,4vw,17px);letter-spacing:.015em;display:flex;align-items:center;justify-content:center;gap:7px}
 .vote button svg {width:20px;height:20px}
 .no {background:var(--danger);color:var(--text)}
 .yes {background:var(--accent);color:var(--accent-ink)}

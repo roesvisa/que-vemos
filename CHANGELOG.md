@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.4.0 — 2026-12-18
+
+Votación con cartas apiladas y salida animada completa, CTA Me interesa, sin acción de abandono. Nuevas rondas de hasta cinco películas, priorizando afinidad de géneros sobre calidad del catálogo.
+
 ## 1.3.9 — 2026-12-18
 
 Eliminación de acciones visibles de abandono y CTA principal «¡Veamos las películas!» cuando todos los participantes han confirmado. Se mantiene el avance parcial con confirmación cuando quedan pendientes y se informa a los invitados mientras esperan.

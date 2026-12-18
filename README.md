@@ -1,6 +1,6 @@
 # ¿Qué vemos?
 
-**v1.3.9** · Aplicación web para elegir una película a solas, en pareja o en grupo.
+**v1.4.0** · Aplicación web para elegir una película a solas, en pareja o en grupo.
 
 **Menos decidir, más ver.**
 
@@ -51,7 +51,9 @@ npm test
 
 La prueba automatizada cubre creación de sala, exclusión de participantes pendientes, confirmación de preferencias, privacidad de votos, coincidencias, sorteo y cierre, usando una base de datos simulada.
 
-También se verificó manualmente un flujo online con dos sesiones independientes y el catálogo real de TMDB: diez películas, votos privados, cinco coincidencias y elección final sincronizada.
+Desde la versión 1.4.0 cada nueva ronda contiene como máximo cinco películas, ordenadas por afinidad.
+
+En una versión anterior también se verificó manualmente un flujo online con dos sesiones independientes y el catálogo real de TMDB: diez películas, votos privados, cinco coincidencias y elección final sincronizada.
 
 ## Estado
 

@@ -2,7 +2,7 @@ const API = window.EN_COMUN_SUPABASE_URL ? window.EN_COMUN_SUPABASE_URL.replace(
 const genres=['Acción','Aventura','Animación','Comedia','Crimen','Documental','Drama','Fantasía','Historia','Terror','Música','Misterio','Romance','Ciencia ficción','Suspenso','Bélica','Western','Familia'];
 const durations={90:'Hasta 1 h 30 min',120:'Hasta 2 horas',long:'Más de 2 horas',any:'Sin preferencia'};
 const root=document.querySelector('#app'),modal=document.querySelector('#modal');
-let roomId=new URL(location.href).searchParams.get('room'),token=null,snapshot=null,page=roomId?'join':'home',draft={want:[],avoid:[],year:null},step=0,formName='',watchMode=null,duration='120',busy=false,error='',localChoice=null,closed=false,voteAnimating=false,revision=0,polling=false,inviteCopied=false;
+let roomId=new URL(location.href).searchParams.get('room'),token=null,snapshot=null,page=roomId?'join':'home',draft={want:[],avoid:[],year:null},step=0,formName='',watchMode=null,duration='120',busy=false,error='',localChoice=null,closed=false,voteAnimating=false,voteDragging=false,revision=0,polling=false,inviteCopied=false;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const makeToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
 const storeKey=()=> 'en-comun:'+roomId;
@@ -54,7 +54,7 @@ const heroMovies=[
 ];
 function showSynopsis() {
   const m=snapshot?.movies.find(x=>!Object.hasOwn(snapshot.me.votes,String(x.id)));
-  if(!m||busy)return;
+  if(!m||busy||voteAnimating||voteDragging)return;
   modal.innerHTML='<div class="overlay"><div class="dialog synopsis-dialog" role="dialog" aria-modal="true" aria-label="Sinopsis"><h2>'+esc(m.title)+'</h2><p>'+esc(m.synopsis||'Sinopsis no disponible.')+'</p>'+btn('Cerrar','closeModal()','secondary')+'</div></div>';
   modal.querySelector('button')?.focus();
 }
@@ -71,12 +71,12 @@ function home(){inviteCopied=false;watchMode=null;formName='';duration='120';if(
 function refreshPage(old){if(!snapshot)return;const s=snapshot;if(old&&old.round!==s.round){draft={want:[],avoid:[],year:null};step=0;localChoice=null}if(s.phase==='preferences'){if(s.mode==='solo'&&!s.me.confirmed){if(page!=='pref')step=0;page='pref'}else if(page!=='pref'||s.me.confirmed)page='lobby'}else if(s.phase==='voting'){page=s.people.find(p=>p.id===s.me.id)?.voted?'voteWait':'vote'}else if(s.phase==='results'){if(!['random','picked','matches'].includes(page))page='matches';if(s.chosen&&(!old?.chosen||old.chosen.id!==s.chosen.id))page='picked';if(!s.chosen&&page==='picked')page='matches'}else page=s.phase}
 async function rpc(action,data={}){if(!API)throw Error('Falta configurar la URL de Supabase en config.js.');const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,room:roomId,token,...data})});let result;try{result=await r.json()}catch{throw Error('No pudimos conectar con el servicio.')}if(!r.ok){const e=Error(result.error||'No pudimos completar la solicitud.');e.status=r.status;throw e}return result}
 async function act(action,data={}){
- if(busy)return;revision++;busy=true;error='';render(false);
+ if(busy)return;revision++;busy=true;error='';if(action!=='vote')render(false);
  try{const old=snapshot;const result=await rpc(action,data);if(result.closed||result.left){home();return}snapshot=result;refreshPage(old);if(action==='create'||action==='join'){sessionStorage.setItem(storeKey(),token);const u=new URL(location.href);u.searchParams.set('room',roomId);history.replaceState(null,'',u)}if(action==='draw'||action==='choose')page='picked';if(action==='confirm'&&result.mode!=='solo')page='lobby';if(action==='new_preferences'&&result.mode!=='solo')page='lobby';}
  catch(e){error=e.message;if((e.status===403||e.status===404)&&snapshot&&action!=='create'){closed=true;page='gone'}}
  finally{busy=false;render(true)}
 }
-async function poll(){if(busy||polling||(!snapshot&&['create','setup','setupName'].includes(page))||!token||!roomId||closed)return;polling=true;const priorRevision=revision;try{const previous=snapshot,latest=await rpc('state');if(busy||priorRevision!==revision)return;if(JSON.stringify(previous)!==JSON.stringify(latest)){snapshot=latest;refreshPage(previous);if(page!=='pref')render(false)}}catch(e){if(priorRevision!==revision)return;if([403,404].includes(e.status)){closed=true;page='gone';error=e.message;render(true)}else if(!snapshot){error=e.message;render(false)}}finally{polling=false}}
+async function poll(){if(busy||voteAnimating||voteDragging||polling||(!snapshot&&['create','setup','setupName'].includes(page))||!token||!roomId||closed)return;polling=true;const priorRevision=revision;try{const previous=snapshot,latest=await rpc('state');if(busy||voteAnimating||voteDragging||priorRevision!==revision)return;if(JSON.stringify(previous)!==JSON.stringify(latest)){snapshot=latest;refreshPage(previous);if(page!=='pref')render(false)}}catch(e){if(voteAnimating||voteDragging||priorRevision!==revision)return;if([403,404].includes(e.status)){closed=true;page='gone';error=e.message;render(true)}else if(!snapshot){error=e.message;render(false)}}finally{polling=false}}
 function create(){if(busy||!watchMode||(watchMode==='group'&&!formName.trim()))return;roomId=roomId||crypto.randomUUID();token=token||makeToken();act('create',{name:watchMode==='solo'?'Tú':formName.trim(),duration,mode:watchMode})}
 function join(){if(!formName.trim())return;token=token||makeToken();act('join',{name:formName})}
 function edit(){step=0;go('pref')}
@@ -114,7 +114,62 @@ const copyIcon=lineIcon('<rect x="8" y="8" width="12" height="12" rx="2"/><path 
 function invitationBlock(){return '<section class="invite-compact" aria-label="Invitación"><div class="invite-copy-text"><b>Invita a alguien</b><div class="invite-url" title="'+esc(invite())+'">'+esc(invite())+'</div></div><button class="copy-invite '+(inviteCopied?'copied':'')+'" onclick="copyInvite()" '+(busy?'disabled':'')+' aria-label="'+(inviteCopied?'Copiar enlace nuevamente':'Copiar enlace')+'">'+(inviteCopied?checkIcon+'<span>Copiado</span>':copyIcon+'<span>Copiar enlace</span>')+'</button><span class="sr-only" role="status">'+(inviteCopied?'Enlace copiado al portapapeles':'')+'</span></section>'}
 function listPeople(voting=false){return snapshot.people.map(p=>'<div class="person"><div class="avatar">'+esc(p.name[0].toUpperCase())+'</div><div><b>'+esc(p.name)+'</b><small>'+(p.host?'Anfitrión':'Invitado')+(p.id===snapshot.me.id?' · Tú':'')+'</small></div><span class="status '+((voting?p.voted:p.confirmed)?'done':'')+'">'+((voting?p.voted:p.confirmed)?'✓ Listo':'Pendiente')+'</span></div>').join('')}
 function rowMovie(m){const click=snapshot.me.host?' onclick="act(\'choose\',{movie:'+esc(JSON.stringify(m.id))+'})"':'';return '<button class="listmovie" '+click+' '+(!snapshot.me.host?'disabled style="opacity:1"':'')+'>'+poster(m)+'<div><b>'+esc(m.title)+'</b><small>'+m.year+' · '+(m.minutes?m.minutes+' min':'Duración desconocida')+'</small></div><span class="arrow">'+(snapshot.me.host?'›':'')+'</span></button>'}
-function vote(yes){const m=snapshot.movies.find(m=>!Object.hasOwn(snapshot.me.votes,String(m.id)));if(m&&!busy)act('vote',{movie:m.id,yes})}
+// The next card stays mounted while the current card exits and the vote is saved.
+function movieCard(m,front=true){
+ return '<div '+(front?'id="movie"':'id="next-movie" aria-hidden="true" inert')+' class="movie-card '+(front?'movie-front':'movie-next')+'">'+(front?'<div class="swipe-stamp stamp-yes" aria-hidden="true">¡ME INTERESA!</div><div class="swipe-stamp stamp-no" aria-hidden="true">PASO</div>':'')+poster(m)+'<div class="movie-info"><h2>'+esc(m.title)+'</h2><div class="meta">'+m.year+' · '+(m.minutes?m.minutes+' min':'Duración desconocida')+'</div><div class="pills">'+m.genres.map(g=>'<span class="pill">'+esc(g)+'</span>').join('')+'</div><p>'+esc(m.synopsis)+'</p>'+(m.synopsis?(front?'<button class="read-more" onclick="showSynopsis()">Leer más</button>':'<span class="read-more">Leer más</span>'):'')+'</div></div>';
+}
+function swipeVisual(card,dx){
+ const progress=Math.min(1,Math.abs(dx)/Math.max(card.clientWidth*.7,1));
+ card.style.transform='translate3d('+dx+'px,0,0) rotate('+Math.max(-22,Math.min(22,dx/18))+'deg)';
+ card.querySelector('.stamp-yes').style.opacity=String(dx>0?Math.min(1,Math.max(0,(dx-18)/70)):0);
+ card.querySelector('.stamp-no').style.opacity=String(dx<0?Math.min(1,Math.max(0,(-dx-18)/70)):0);
+ card.style.borderColor=dx>18?'rgba(212,255,0,.85)':dx<-18?'rgba(255,46,147,.85)':'';
+ const next=document.querySelector('#next-movie');if(next)next.style.transform='translate3d(0,'+(8*(1-progress))+'px,0) scale('+(0.97+0.03*progress)+')';
+}
+async function vote(yes){
+ const m=snapshot.movies.find(m=>!Object.hasOwn(snapshot.me.votes,String(m.id))),card=document.querySelector('#movie');
+ if(!m||!card||busy||voteAnimating)return;
+ voteDragging=false;voteAnimating=true;revision++;
+ document.querySelectorAll('.vote button,.movie-front button').forEach(b=>b.disabled=true);
+ const next=document.querySelector('#next-movie');
+ const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:320;
+ // The destination is beyond either viewport edge, including the rotated card.
+ const rect=card.getBoundingClientRect(),distance=window.innerWidth+rect.width+80;
+ card.style.transition='transform '+duration+'ms cubic-bezier(.22,.7,.25,1)';
+ if(next)next.style.transition='transform '+duration+'ms cubic-bezier(.22,.7,.25,1)';
+ // Flush the dragging position before starting the exit transition.
+ card.getBoundingClientRect();
+ swipeVisual(card,yes?distance:-distance);
+ await new Promise(resolve=>{
+   if(!duration){resolve();return}
+   let timer;const done=e=>{if(e&&(e.target!==card||e.propertyName!=='transform'))return;clearTimeout(timer);card.removeEventListener('transitionend',done);resolve()};
+   card.addEventListener('transitionend',done);timer=setTimeout(done,duration+70);
+ });
+ voteAnimating=false;
+ await act('vote',{movie:m.id,yes});
+}
+function initSwipe(){
+ const card=document.querySelector('#movie');if(!card||busy)return;
+ let start=0,dx=0,pointer=null;
+ const next=document.querySelector('#next-movie');
+ function reset(){
+   card.style.transition='transform .22s ease-out,border-color .22s ease-out';
+   if(next)next.style.transition='transform .22s ease-out';
+   swipeVisual(card,0);voteDragging=false;
+ }
+ card.addEventListener('pointerdown',e=>{
+   if(busy||voteAnimating||pointer!==null||e.target.closest('button')||(e.pointerType==='mouse'&&e.button!==0))return;
+   pointer=e.pointerId;start=e.clientX;dx=0;voteDragging=true;revision++;card.setPointerCapture(pointer);
+   card.style.transition='none';if(next)next.style.transition='none';
+ });
+ card.addEventListener('pointermove',e=>{if(e.pointerId!==pointer||voteAnimating)return;dx=e.clientX-start;swipeVisual(card,dx)});
+ card.addEventListener('pointerup',e=>{
+   if(e.pointerId!==pointer)return;pointer=null;voteDragging=false;
+   if(Math.abs(dx)>75)vote(dx>0);else reset();
+ });
+ card.addEventListener('pointercancel',e=>{if(e.pointerId!==pointer)return;pointer=null;reset()});
+ card.addEventListener('lostpointercapture',e=>{if(e.pointerId!==pointer)return;pointer=null;reset()});
+}
 function draw(){if(busy||voteAnimating)return;voteAnimating=true;document.querySelector('.random-art>div')?.classList.add('spin');document.querySelector('#draw').disabled=true;setTimeout(()=>{voteAnimating=false;act('draw')},700)}
 function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'home()':page==='setupName'?'backToMode()':page==='setup'?(watchMode==='group'?'backToName()':'backToMode()'):page==='pref'?'step>0?(step--,render(true)):(snapshot.mode==="solo"?leave():go("lobby"))':(page==='random'||page==='picked')?'go("matches")':'';
  root.className='page-'+page+(page==='pref'&&step<2?' page-genres':'')+(page==='pref'&&step===1?' pref-avoid':'')+(page==='pref'&&step===2?' page-year':'')+(page==='lobby'&&s?.mode!=='solo'?' group-lobby':'');
@@ -128,7 +183,7 @@ function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'h
  case 'join':html=head('Únete a la sala','Ingresa tu nombre para comenzar.')+'<label class="field">Tu nombre<input id="name" maxlength="24" placeholder="Ej. Rodrigo" value="'+esc(formName)+'" oninput="formName=this.value;document.querySelector(\'#nameBtn\').disabled=!this.value.trim()"></label>'+foot('<button id="nameBtn" class="primary" '+(!formName.trim()||busy?'disabled':'')+' onclick="join()">Unirme a la sala</button>');break;
  case 'lobby':if(s.mode==='solo'){html=head(s.me.confirmed?'Tus preferencias están listas':'Elige tus preferencias','')+foot(btn(s.me.confirmed?'Buscar películas':'Elegir mis preferencias',s.me.confirmed?'advance()':'edit()'));break}{const canAdvance=s.me.host&&s.me.confirmed&&s.people.filter(p=>p.confirmed).length>=2;const allReady=s.people.every(p=>p.confirmed);const showInvite=s.me.host&&s.round===0;html=(showInvite?invitationBlock():'')+'<section class="box lobby-details"><div class="row lobby-duration"><b>Duración:</b><span>'+esc(durations[s.duration])+'</span></div><div class="divider"></div><div class="row lobby-participants"><h2>Participantes:</h2><span class="tag">'+s.people.length+'/6</span></div>'+listPeople()+'</section>'+foot((!s.me.confirmed?btn('Elegir mis preferencias','edit()','primary'):'')+(canAdvance?btn(allReady?(busy?'Buscando películas…':'¡Veamos las películas!'):'Continuar con quienes terminaron','advance()',allReady?'primary':'secondary outline'):'')+(!s.me.host&&s.me.confirmed?'<p class="hint" role="status">'+(allReady?'¡Todo listo! Esperando que el anfitrión inicie la votación.':'Esperando que los demás terminen sus preferencias.')+'</p>':''));break}
  case 'pref':{const tt=['¿Qué te gustaría ver?','¿Qué no te gustaría ver?','¿Desde qué año?'],dd=['Elige cuatro géneros.','Elige tres géneros que no quieres ver.','Elige el año mínimo de estreno.'];html='<div class="progress">'+[0,1,2].map(i=>'<i class="'+(i<=step?'on':'')+'"></i>').join('')+'</div>'+head(tt[step],dd[step],(step+1)+' de 3');if(step===0){html+=genreGrid(draft.want,genres,4)+genreDock(draft.want,4)}else if(step===1){const avoidChoices=genres.filter(g=>!draft.want.includes(g));html+=genreGrid(draft.avoid,avoidChoices,3)+genreDock(draft.avoid,3)}else{html+=yearPicker()+foot('<p class="hint final-preferences-hint">Después no podrás cambiar tus respuestas.</p>'+btn(busy?(s.mode==='solo'?'Buscando películas…':'Confirmando…'):'Finalizar preferencias','finishPreferences()','primary',draft.year===null))}break}
- case 'vote':{let m=s.movies.find(x=>!Object.hasOwn(s.me.votes,String(x.id)));if(!m){page='voteWait';render();return}const n=Object.keys(s.me.votes).length;html='<div class="row vote-heading"><span class="eyebrow" style="margin:0">Vota en privado</span><span class="tiny">'+(n+1)+' de '+s.movies.length+'</span></div><div class="progress vote-progress">'+s.movies.map((_,i)=>'<i class="'+(i<=n?'on':'')+'"></i>').join('')+'</div><div id="movie" class="movie-card"><div class="swipe-stamp stamp-yes" aria-hidden="true">¡ADENTRO!</div><div class="swipe-stamp stamp-no" aria-hidden="true">NI LOCO</div>'+poster(m)+'<div class="movie-info"><h2>'+esc(m.title)+'</h2><div class="meta">'+m.year+' · '+(m.minutes?m.minutes+' min':'Duración desconocida')+'</div><div class="pills">'+m.genres.map(g=>'<span class="pill">'+esc(g)+'</span>').join('')+'</div><p>'+esc(m.synopsis)+'</p>'+(m.synopsis?'<button class="read-more" onclick="showSynopsis()">Leer más</button>':'')+'</div></div><div class="vote"><button class="no" aria-label="Paso, no quiero verla" '+(busy?'disabled':'')+' onclick="vote(false)">PASO '+crossIcon+'</button><button class="yes" aria-label="La veo, sí quiero verla" '+(busy?'disabled':'')+' onclick="vote(true)">LA VEO '+heartIcon+'</button></div><p class="hint">Desliza a izquierda o derecha</p>';break}
+ case 'vote':{const pending=s.movies.filter(x=>!Object.hasOwn(s.me.votes,String(x.id))),m=pending[0];if(!m){page='voteWait';render();return}const n=Object.keys(s.me.votes).length;html='<div class="row vote-heading"><span class="eyebrow" style="margin:0">Vota en privado</span><span class="tiny">'+(n+1)+' de '+s.movies.length+'</span></div><div class="progress vote-progress">'+s.movies.map((_,i)=>'<i class="'+(i<=n?'on':'')+'"></i>').join('')+'</div><div class="movie-deck">'+(pending[1]?movieCard(pending[1],false):'')+movieCard(m)+'</div><div class="vote"><button class="no" aria-label="Paso, no me interesa" '+(busy?'disabled':'')+' onclick="vote(false)">PASO '+crossIcon+'</button><button class="yes" aria-label="Me interesa" '+(busy?'disabled':'')+' onclick="vote(true)">ME INTERESA '+heartIcon+'</button></div><p class="hint">Desliza a izquierda o derecha</p>';break}
  case 'voteWait':html=head('¡Listo!','Esperamos los votos de los demás participantes.')+'<div class="box">'+listPeople(true)+'</div>';break;
  case 'matches':html=head(s.mode==='solo'?(s.matches.length?'Tus favoritas':'No elegiste películas'):(s.matches.length?'¡Coincidieron!':'No hubo coincidencias'),s.mode==='solo'?(s.matches.length?s.matches.length+' '+(s.matches.length===1?'película que quieres ver.':'películas que quieres ver.'):'Puedes buscar otras películas.'):(s.matches.length?s.matches.length+' '+(s.matches.length===1?'película que todos quieren ver.':'películas que todos quieren ver.'):'Ninguna película recibió un sí de todo el grupo.'))+(s.matches.length?'<div class="stack">'+s.matches.map(rowMovie).join('')+'</div>':'<div class="empty">♡</div>')+foot((s.me.host?(s.matches.length>1?btn('Que el azar decida','go("random")'):'')+btn('Buscar otras películas',"act('again')",'secondary')+btn('Cambiar preferencias',"act('new_preferences')",'ghost'):'<p class="hint">El anfitrión puede elegir o iniciar otra ronda.</p>'));break;
  case 'random':{const n=s.matches.length,kind=n===2?'coin':n===6?'die':'wheel';html=head('Que el azar decida','Todas las opciones tienen la misma posibilidad de salir en el primer sorteo.')+'<div class="random-art"><div class="'+kind+'">'+(kind==='coin'?'2':kind==='die'?'⚄':'✦')+'</div></div><div class="center"><h2>'+(kind==='coin'?'La moneda':kind==='die'?'El dado':'La tómbola')+'</h2><p>'+n+' opciones</p></div>'+foot('<button id="draw" class="primary" '+(busy?'disabled':'')+' onclick="draw()">Sortear película</button>'+btn('Ver coincidencias','go("matches")','secondary'));break}
@@ -139,7 +194,7 @@ function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'h
  }
  document.querySelector('#screen').innerHTML=errorHtml+html+'<div class="credits"><span class="logo-mark">TMDB</span> · <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">The Movie Database</a><br>This product uses the TMDB API but is not endorsed or certified by TMDB.</div>';
  if(page==='pref'&&step===2)initYearReel();
- const card=document.querySelector('#movie');if(card&&!busy){let x=0,dx=0,held=false;const yesStamp=card.querySelector('.stamp-yes'),noStamp=card.querySelector('.stamp-no');function resetCard(){card.style.transform='';card.style.opacity='1';card.style.borderColor='';if(yesStamp)yesStamp.style.opacity='0';if(noStamp)noStamp.style.opacity='0'}card.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;held=true;x=e.clientX;dx=0;card.setPointerCapture(e.pointerId);card.style.transition='none'});card.addEventListener('pointermove',e=>{if(!held)return;dx=e.clientX-x;card.style.transform='translateX('+dx+'px) rotate('+dx/18+'deg)';card.style.opacity=Math.max(.4,1-Math.abs(dx)/520);const yesP=Math.min(1,Math.max(0,(dx-18)/70)),noP=Math.min(1,Math.max(0,(-dx-18)/70));if(yesStamp)yesStamp.style.opacity=String(yesP);if(noStamp)noStamp.style.opacity=String(noP);card.style.borderColor=dx>18?'rgba(212,255,0,'+(0.35+yesP*0.65)+')':dx<-18?'rgba(255,46,147,'+(0.35+noP*0.65)+')':''});card.addEventListener('pointerup',()=>{if(!held)return;held=false;card.style.transition='transform .2s,opacity .2s,border-color .2s';if(Math.abs(dx)>75)vote(dx>0);else resetCard()});card.addEventListener('pointercancel',()=>{held=false;resetCard()})}if(scroll)window.scrollTo(0,0);
+ if(page==='vote')initSwipe();if(scroll)window.scrollTo(0,0);
 }
 if(roomId){token=sessionStorage.getItem(storeKey());if(token){page='loading';poll()}}
 render();setInterval(poll,4000);
