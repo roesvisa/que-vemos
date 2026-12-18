@@ -457,7 +457,7 @@ async function tossCoin(){
  document.querySelector('#draw').textContent='Lanzando…';
  document.querySelector('#coin-title').textContent='';
  try{
-  const result=await rpc('draw'),index=old.matches.findIndex(m=>String(m.id)===String(result.chosen?.id));
+  const [result]=await Promise.all([rpc('draw'),new Promise(resolve=>setTimeout(resolve,reduced?0:280))]),index=old.matches.findIndex(m=>String(m.id)===String(result.chosen?.id));
   if(index<0||index>1)throw Error('No pudimos mostrar el resultado del sorteo.');
   const start=initialSide*180,landing=start+360*12+(index===initialSide?0:180),lift=Math.min(112,stage.clientHeight*.29);
   await new Promise(resolve=>{
