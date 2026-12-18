@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.6.0 — 2026-12-18
+
+Diez recomendaciones por ronda, ruleta de siete segundos con frenado final de un tercio del giro y celebración de la opción ganadora. Ficha compacta con sinopsis expandible y botón para repetir el sorteo.
+
 ## 1.5.0 — 2026-12-18
 
 Tómbola de películas con sectores y títulos reales, luces, giro por arrastre o botón, puntero fijo, desaceleración de 3,5 segundos y acercamiento al resultado del servidor.

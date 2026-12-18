@@ -23,7 +23,7 @@ async function hash(t){return Array.from(new Uint8Array(await crypto.subtle.dige
 function person(name,key){return {id:crypto.randomUUID(),name:name.trim(),key,prefs:null,votes:{}}}
 function validPrefs(p){return p&&Array.isArray(p.want)&&Array.isArray(p.avoid)&&new Set(p.want).size===4&&p.want.length===4&&new Set(p.avoid).size===3&&p.avoid.length===3&&[...p.want,...p.avoid].every(g=>Object.hasOwn(genres,g))&&!p.want.some(g=>p.avoid.includes(g))&&Number.isInteger(p.year)&&(p.year===0||(p.year>=1940&&p.year<=2020&&p.year%10===0))}
 function eligible(m,s){return m.year>=Math.max(...s.people.map(p=>p.prefs.year))&&(s.duration==='any'||(m.minutes>0&&(s.duration==='long'?m.minutes>120:m.minutes<=Number(s.duration))))&&!s.people.some(p=>m.genres.some(g=>p.prefs.avoid.includes(g)))&&s.people.every(p=>p.prefs.want.some(g=>m.genres.includes(g)))}
-const ROUND_SIZE=5;
+const ROUND_SIZE=10;
 function rank(m,s){const counts=s.people.map(p=>p.prefs.want.filter(g=>m.genres.includes(g)).length);return counts.reduce((a,b)=>a+b,0)+2*Math.min(...counts)+Math.max(0,Math.min(10,m.quality||0))*.01}
 async function tmdb(path,params,token){const url=new URL('https://api.themoviedb.org/3/'+path);for(const [k,v] of Object.entries(params))url.searchParams.set(k,String(v));const res=await fetch(url,{headers:{Authorization:'Bearer '+token,accept:'application/json'},signal:AbortSignal.timeout(10000)});if(!res.ok)err('No pudimos consultar el catálogo de películas. Intenta más tarde.',502);return res.json()}
 async function catalog(s,token){if(!token)return {source:'demo',movies:fallback.filter(m=>!s.seen.includes(m.id)&&eligible(m,s)).sort((a,b)=>rank(b,s)-rank(a,s)).slice(0,ROUND_SIZE)};

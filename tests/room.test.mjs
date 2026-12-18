@@ -17,7 +17,7 @@ const prefs={want:['Acción','Aventura','Comedia','Romance'],avoid:['Terror','Do
 await req('create',host,{name:'Rodrigo',duration:'120'});await req('join',guest,{name:'Mariel'});await req('join',pending,{name:'Pendiente'});
 await req('confirm',host,{prefs});await req('confirm',host,{prefs},409);
 await req('confirm',guest,{prefs:{...prefs,want:['Comedia','Romance','Fantasía','Aventura'],avoid:['Terror','Crimen','Ciencia ficción']}});
-await req('advance',guest,{},403);let s=await req('advance',host);assert.equal(s.people.length,2);assert.ok(s.movies.length>2&&s.movies.length<=5);assert.equal(s.source,'demo');
+await req('advance',guest,{},403);let s=await req('advance',host);assert.equal(s.people.length,2);assert.ok(s.movies.length>2&&s.movies.length<=10);assert.equal(s.source,'demo');
 await req('state',pending,{},403);await req('join','d'.repeat(64),{name:'Otro'},409);assert.ok(!JSON.stringify(s).includes('key'));
 const movies=s.movies;for(const movie of movies)await req('vote',host,{movie:movie.id,yes:true});s=await req('state',guest);assert.deepEqual(s.me.votes,{});assert.deepEqual(s.matches,[]);
 for(const [i,movie] of movies.entries())s=await req('vote',guest,{movie:movie.id,yes:i%2===0});
@@ -34,7 +34,7 @@ async function soloReq(action,payload={},status=200,token=soloToken){
 s=await soloReq('create',{name:'Tú',duration:'120',mode:'solo'});
 assert.equal(s.mode,'solo');assert.equal(s.people.length,1);
 await soloReq('join',{name:'Otro'},403,guest);
-s=await soloReq('confirm',{prefs});assert.equal(s.phase,'voting');assert.ok(s.movies.length>0&&s.movies.length<=5);assert.ok(s.movies.every(m=>m.minutes<=120));
+s=await soloReq('confirm',{prefs});assert.equal(s.phase,'voting');assert.ok(s.movies.length>0&&s.movies.length<=10);assert.ok(s.movies.every(m=>m.minutes<=120));
 const soloMovies=s.movies;for(const [i,m] of soloMovies.entries())s=await soloReq('vote',{movie:m.id,yes:i===0});
 assert.equal(s.phase,'results');assert.equal(s.matches.length,1);
 s=await soloReq('choose',{movie:s.matches[0].id});assert.equal(s.chosen.id,soloMovies[0].id);
@@ -50,7 +50,7 @@ console.log('PASS: modo individual, privacidad de sesión, recomendaciones, sele
 // Mock live-catalog discovery: verify date format, strict exclusions, ranking, and round size.
 const classPrefs={want:['Acción','Aventura','Comedia','Romance'],avoid:['Terror','Documental','Bélica'],year:1980};
 const selection={people:[{prefs:classPrefs}],duration:'120',seen:[]};
-const genreGroups=[[28],[28,12],[28,12,35],[28,12,35,10749],[35,10749],[28,12,35],[28,12,35,10749],[28,27]];
+const genreGroups=[[28],[28,12],[28,12,35],[28,12,35,10749],[35,10749],[28,12,35],[28,12,35,10749],[28,27],[28,12,35],[28,12,35,10749],[12,35,10749],[28,12,10749]];
 const genreMap={28:'Acción',12:'Aventura',35:'Comedia',10749:'Romance',27:'Terror'};
 const originalFetch=globalThis.fetch;
 globalThis.fetch=async url=>{
@@ -64,9 +64,9 @@ globalThis.fetch=async url=>{
 };
 try{
  const result=await catalog(selection,'mock-token');
- assert.equal(result.movies.length,5);
+ assert.equal(result.movies.length,10);
  assert.ok(result.movies.every(m=>!m.genres.includes('Terror')));
  assert.ok(result.movies.every(m=>m.id!==1));
  assert.deepEqual(result.movies.map(m=>rank(m,selection)),result.movies.map(m=>rank(m,selection)).sort((a,b)=>b-a));
 }finally{globalThis.fetch=originalFetch}
-console.log('PASS: catálogo TMDB simulado, máximo cinco en orden de afinidad y sin exclusiones.');
+console.log('PASS: catálogo TMDB simulado, máximo diez en orden de afinidad y sin exclusiones.');
