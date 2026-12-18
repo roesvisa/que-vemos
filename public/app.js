@@ -113,26 +113,38 @@ async function copyInvite(){const url=invite();try{await navigator.clipboard.wri
 const copyIcon=lineIcon('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>');
 function invitationBlock(){return '<section class="invite-compact" aria-label="Invitación"><div class="invite-copy-text"><b>Invita a alguien</b><div class="invite-url" title="'+esc(invite())+'">'+esc(invite())+'</div></div><button class="copy-invite '+(inviteCopied?'copied':'')+'" onclick="copyInvite()" '+(busy?'disabled':'')+' aria-label="'+(inviteCopied?'Copiar enlace nuevamente':'Copiar enlace')+'">'+(inviteCopied?checkIcon+'<span>Copiado</span>':copyIcon+'<span>Copiar enlace</span>')+'</button><span class="sr-only" role="status">'+(inviteCopied?'Enlace copiado al portapapeles':'')+'</span></section>'}
 function listPeople(voting=false){return snapshot.people.map(p=>'<div class="person"><div class="avatar">'+esc(p.name[0].toUpperCase())+'</div><div><b>'+esc(p.name)+'</b><small>'+(p.host?'Anfitrión':'Invitado')+(p.id===snapshot.me.id?' · Tú':'')+'</small></div><span class="status '+((voting?p.voted:p.confirmed)?'done':'')+'">'+((voting?p.voted:p.confirmed)?'✓ Listo':'Pendiente')+'</span></div>').join('')}
-// Browsable poster fan. Only the host may confirm a movie.
-function fanOffset(i,n){let d=i-matchIndex;if(n>2){if(d>n/2)d-=n;if(d< -n/2)d+=n}return d}
+// The posters orbit continuously on a circular base, rather than moving as a strip.
+let matchPhase=0,matchFrame=0,matchMoving=false,suppressMatchTapUntil=0;
+function fanPose(i,n,phase){
+ if(n===1)return {x:0,depth:1,angle:0};
+ const theta=(i-phase)*2*Math.PI/n;
+ const depth=(1+Math.cos(theta))/2;
+ // With two movies, a slight perspective offset keeps the rear poster visible.
+ const x=Math.sin(theta)+(n===2?(1-depth)*.82:0);
+ return {x,depth,angle:Math.sin(theta)};
+}
 function matchCarousel(){
  const movies=snapshot.matches,n=movies.length;matchIndex=Math.min(matchIndex,n-1);
- return '<section class="match-carousel" aria-label="Películas favoritas"><div class="match-fan" id="match-fan" role="group" aria-label="Carrusel de películas">'+movies.map((m,i)=>'<button type="button" data-index="'+i+'" class="match-poster" aria-label="'+esc(m.title)+'" onclick="tapMatch('+i+')" '+(busy?'disabled':'')+'>'+poster(m)+'</button>').join('')+'</div><div class="match-caption" aria-live="polite"><h2 id="match-title"></h2><p id="match-meta"></p></div>'+(n>1?'<div class="match-nav" aria-label="Navegar por las opciones"><button class="match-arrow" aria-label="Película anterior" onclick="moveMatch(-1)">‹</button><div class="match-dots">'+movies.map((m,i)=>'<button type="button" aria-label="Opción '+(i+1)+'" data-dot="'+i+'" onclick="showMatch('+i+')"><i></i></button>').join('')+'</div><button class="match-arrow" aria-label="Película siguiente" onclick="moveMatch(1)">›</button></div>':'')+(snapshot.me.host?'<p class="match-instruction">Toca el afiche para elegir esta película.</p>':'')+'</section>';
+ return '<section class="match-carousel" aria-label="Películas favoritas"><div class="match-fan" id="match-fan" role="group" tabindex="0" aria-label="Carrusel de películas. Desliza o usa las flechas del teclado para recorrer las opciones.">'+movies.map((m,i)=>'<button type="button" data-index="'+i+'" class="match-poster" aria-label="'+esc(m.title)+'" onclick="tapMatch('+i+')" '+(busy?'disabled':'')+'>'+poster(m)+'</button>').join('')+'</div><div class="match-caption" aria-live="polite"><h2 id="match-title"></h2><p id="match-meta"></p></div></section>';
 }
-function showMatch(i){
- const movies=snapshot.matches,n=movies.length;if(!n||busy)return;matchIndex=(i+n)%n;
- updateMatchFan();
+function paintMatchOrbit(fan,phase){
+ const cards=fan.querySelectorAll('.match-poster'),n=cards.length;
+ cards.forEach((el,i)=>{
+   const {x,depth,angle}=fanPose(i,n,phase);
+   el.style.setProperty('--orbit-x',x.toFixed(4));
+   el.style.setProperty('--depth',depth.toFixed(4));
+   el.style.setProperty('--orbit-angle',angle.toFixed(4));
+   el.style.zIndex=String(1+Math.round(depth*1000));
+ });
 }
 function updateMatchFan(){
- const movies=snapshot.matches,n=movies.length;if(!n)return;
+ const fan=document.querySelector('#match-fan'),movies=snapshot.matches,n=movies.length;if(!fan||!n)return;
  const selected=movies[matchIndex];
- document.querySelectorAll('.match-poster').forEach((el,i)=>{
-   const d=fanOffset(i,n),distance=Math.abs(d),active=d===0,visible=distance<=2;
-   el.style.setProperty('--offset',String(d));
-   el.style.setProperty('--distance',String(distance));
-   el.style.zIndex=String(9-distance);
+ paintMatchOrbit(fan,matchIndex);
+ fan.querySelectorAll('.match-poster').forEach((el,i)=>{
+   const active=i===matchIndex,{depth}=fanPose(i,n,matchIndex);
+   const visible=active||n===2||depth>.15;
    el.classList.toggle('current',active);
-   el.classList.toggle('outside',!visible);
    el.setAttribute('aria-hidden',String(!visible));
    el.setAttribute('aria-current',String(active));
    el.setAttribute('aria-disabled',String(active&&!snapshot.me.host));
@@ -140,17 +152,53 @@ function updateMatchFan(){
  });
  document.querySelector('#match-title').textContent=selected.title;
  document.querySelector('#match-meta').textContent=selected.year+' · '+(selected.minutes?selected.minutes+' min':'Duración desconocida');
- document.querySelectorAll('[data-dot]').forEach((el,i)=>{el.classList.toggle('current',i===matchIndex);el.setAttribute('aria-current',String(i===matchIndex))});
 }
-let suppressMatchTapUntil=0;
-function moveMatch(delta){showMatch(matchIndex+delta)}
-function tapMatch(i){if(busy||Date.now()<suppressMatchTapUntil)return;if(i!==matchIndex){showMatch(i);return}if(snapshot.me.host)act('choose',{movie:snapshot.matches[i].id})}
+function settleMatch(target){
+ const fan=document.querySelector('#match-fan'),n=snapshot.matches.length;if(!fan||!n)return;
+ cancelAnimationFrame(matchFrame);
+ const from=matchPhase,delta=target-from;
+ const finish=()=>{
+   matchMoving=false;matchIndex=((Math.round(target)%n)+n)%n;matchPhase=matchIndex;
+   fan.classList.remove('orbit-moving');updateMatchFan();
+ };
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||Math.abs(delta)<.001){finish();return}
+ matchMoving=true;fan.classList.add('orbit-moving');const start=performance.now(),duration=280+Math.min(120,Math.abs(delta)*60);
+ function frame(now){
+   if(!fan.isConnected){matchMoving=false;return}
+   const t=Math.min(1,(now-start)/duration),ease=1-Math.pow(1-t,3);
+   matchPhase=from+delta*ease;paintMatchOrbit(fan,matchPhase);
+   if(t<1)matchFrame=requestAnimationFrame(frame);else finish();
+ }
+ matchFrame=requestAnimationFrame(frame);
+}
+function showMatch(i){
+ const n=snapshot.matches.length;if(!n||busy||matchMoving)return;
+ let delta=((i-matchIndex)%n+n)%n;if(delta>n/2)delta-=n;
+ settleMatch(matchIndex+delta);
+}
+function moveMatch(delta){if(!busy&&!matchMoving)settleMatch(matchIndex+delta)}
+function tapMatch(i){if(busy||matchMoving||Date.now()<suppressMatchTapUntil)return;if(i!==matchIndex){showMatch(i);return}if(snapshot.me.host)act('choose',{movie:snapshot.matches[i].id})}
 function initMatchFan(){
- const fan=document.querySelector('#match-fan');if(!fan)return;updateMatchFan();
- let pointer=null,x=0,dx=0,dragging=false;
- fan.addEventListener('pointerdown',e=>{if(busy||pointer!==null||snapshot.matches.length<2||(e.pointerType==='mouse'&&e.button!==0))return;pointer=e.pointerId;x=e.clientX;dx=0;dragging=false});
- fan.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;dx=e.clientX-x;if(!dragging&&Math.abs(dx)>8){dragging=true;fan.setPointerCapture(pointer)}if(dragging)fan.style.setProperty('--drag',Math.max(-65,Math.min(65,dx))+'px')});
- function end(e,cancel=false){if(e.pointerId!==pointer)return;pointer=null;fan.style.removeProperty('--drag');if(dragging){suppressMatchTapUntil=Date.now()+300;if(!cancel&&Math.abs(dx)>38)moveMatch(dx<0?1:-1)}dragging=false}
+ const fan=document.querySelector('#match-fan');if(!fan)return;
+ cancelAnimationFrame(matchFrame);matchPhase=matchIndex;matchMoving=false;updateMatchFan();
+ let pointer=null,x=0,dx=0,dragging=false,base=matchIndex,travel=1;
+ fan.addEventListener('pointerdown',e=>{
+   if(busy||matchMoving||pointer!==null||snapshot.matches.length<2||(e.pointerType==='mouse'&&e.button!==0))return;
+   pointer=e.pointerId;x=e.clientX;dx=0;dragging=false;base=matchIndex;travel=Math.max(90,fan.clientWidth*.36);
+ });
+ fan.addEventListener('pointermove',e=>{
+   if(e.pointerId!==pointer)return;dx=e.clientX-x;
+   if(!dragging&&Math.abs(dx)>5){dragging=true;fan.setPointerCapture(pointer);fan.classList.add('orbit-moving')}
+   if(dragging){matchPhase=base-Math.max(-1,Math.min(1,dx/travel));paintMatchOrbit(fan,matchPhase)}
+ });
+ function end(e,cancel=false){
+   if(e.pointerId!==pointer)return;pointer=null;
+   if(dragging){
+     suppressMatchTapUntil=Date.now()+350;
+     const advance=!cancel&&Math.abs(dx)>Math.min(48,travel*.27);
+     settleMatch(base+(advance?(dx<0?1:-1):0));
+   }dragging=false;
+ }
  fan.addEventListener('pointerup',e=>end(e));fan.addEventListener('pointercancel',e=>end(e,true));fan.addEventListener('lostpointercapture',e=>end(e,true));fan.addEventListener('pointerleave',e=>{if(!dragging)end(e,true)});
  fan.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();moveMatch(e.key==='ArrowLeft'?-1:1)}});
 }

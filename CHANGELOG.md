@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.4.3 — 2026-12-18
+
+Carrusel de coincidencias con movimiento orbital continuo, profundidad, sombras y oscurecimiento progresivos, sin flechas ni indicadores visibles.
+
 ## 1.4.2 — 2026-12-18
 
 Confirmación de película simplificada, encabezado centrado con regreso a la izquierda y textos adaptados al modo individual o grupal.
