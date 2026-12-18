@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.4.5 — 2026-12-18
+
+Texto de búsqueda de una nueva ronda: Ver otras opciones.
+
 ## 1.4.4 — 2026-12-18
 
 Ajustes de texto en coincidencias y confirmación de película; regreso secundario a coincidencias.
