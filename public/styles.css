@@ -332,7 +332,5 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 @media(max-height:710px){.chosen-movie .result-poster{height:min(26dvh,170px)}.chosen-synopsis{-webkit-line-clamp:2}.page-picked .actions,.page-final .actions{gap:5px;padding-top:6px}.page-picked .actions button,.page-final .actions button{min-height:45px;padding:10px}.page-picked .credits,.page-final .credits{margin-top:6px}}
 
 
-/* A subtle nudge shows the adjacent frame without modifying the year value. */
-.year-film.year-cue .year-frame,.year-film.year-cue::before,.year-film.year-cue::after {animation:year-reel-cue 1.8s ease-in-out 3;animation-delay:.35s}
-@keyframes year-reel-cue {0%,100%{transform:translateX(0)}35%{transform:translateX(calc(var(--reel-cue-direction,1)*18px))}66%{transform:translateX(0)}}
-@media(prefers-reduced-motion:reduce){.year-film.year-cue .year-frame,.year-film.year-cue::before,.year-film.year-cue::after{animation:none}}
+/* The automatic preview scrolls the actual film, with snapping paused until it settles. */
+.year-film.year-cue {scroll-snap-type:none;scroll-behavior:auto}

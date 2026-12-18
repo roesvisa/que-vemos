@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.7.1 — 2026-12-18
+
+Vista previa animada de la cinta de años con dos desplazamientos suaves, revelación de la década vecina y regreso al año seleccionado sin modificarlo.
+
 ## 1.7.0 — 2026-12-18
 
 Tres géneros positivos y tres negativos; gesto sutil en la cinta de años; giro multidireccional, 7 segundos de velocidad alta, 4,67 de frenado y 3 de celebración.

@@ -100,13 +100,33 @@ function initYearReel(){
  let held=false,dragged=false,startX=0,startScroll=0,suppressClick=false;
  center(items.find(el=>Number(el.dataset.year)===draft.year)||items.at(-1),false);
  if(busy){items.forEach(item=>item.disabled=true);reel.style.overflowX='hidden';return}
- reel.addEventListener('scroll',()=>select(nearest()),{passive:true});
- // Move the frames and perforations together, without changing the selected year.
+ // Preview the adjacent decade using the real scroll position: the entire film
+ // moves together while the selected year remains unchanged.
+ let cueActive=false,cueFrame=0;
+ reel.addEventListener('scroll',()=>{if(!cueActive)select(nearest())},{passive:true});
  if(!reduce){
-  reel.style.setProperty('--reel-cue-direction',draft.year===1940?'-1':'1');
-  reel.classList.add('year-cue');
-  const stopCue=()=>reel.classList.remove('year-cue');
-  for(const event of ['pointerdown','touchstart','wheel','keydown','click'])reel.addEventListener(event,stopCue,{passive:true,once:true});
+  const original=nearest(),origin=target(original),direction=original===items[0]?1:-1;
+  const distance=Math.min(reel.clientWidth*.29,original.offsetWidth*.43);
+  const keyframes=[[0,0],[.15,.40],[.30,0],[.50,0],[.72,1],[.79,1],[1,0]];
+  const started=performance.now()+350,duration=4700;
+  function stopCue(restore=false){
+   if(!cueActive)return;
+   cancelAnimationFrame(cueFrame);
+   if(restore)reel.scrollLeft=origin;
+   cueActive=false;reel.classList.remove('year-cue');
+  }
+  function preview(now){
+   if(!reel.isConnected){stopCue();return}
+   const t=Math.max(0,Math.min(1,(now-started)/duration));
+   let i=1;while(i<keyframes.length-1&&t>keyframes[i][0])i++;
+   const [a,x]=keyframes[i-1],[b,y]=keyframes[i],u=(t-a)/(b-a);
+   const eased=u*u*(3-2*u);
+   reel.scrollLeft=origin+direction*distance*(x+(y-x)*eased);
+   if(t<1)cueFrame=requestAnimationFrame(preview);else stopCue(true);
+  }
+  cueActive=true;reel.classList.add('year-cue');
+  for(const event of ['pointerdown','touchstart','wheel','keydown','click'])reel.addEventListener(event,()=>stopCue(),{passive:true,once:true});
+  cueFrame=requestAnimationFrame(preview);
  }
  reel.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;held=true;dragged=false;suppressClick=false;startX=e.clientX;startScroll=reel.scrollLeft});
  reel.addEventListener('pointermove',e=>{if(!held)return;const delta=e.clientX-startX;if(!dragged&&Math.abs(delta)>5){dragged=true;reel.classList.add('dragging');reel.setPointerCapture(e.pointerId)}if(dragged){e.preventDefault();reel.scrollLeft=startScroll-delta}});
