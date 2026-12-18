@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.3.0 — 2026-12-18
+
+Selector Solo / Acompañado, duración y nombre condicionales, encabezado centrado y regreso a la izquierda. El modo individual permite completar preferencias, votar y elegir una película sin invitaciones; conserva las reglas del modo grupal.
+
 ## 1.2.0 — 2026-12-18
 
 Identidad Nocturno Eléctrico: design tokens, Bricolage Grotesque e Inter, afiches en abanico, tarjetas con SVG y dock de selección, carta de voto a sangre y sinopsis expandible. Las reglas de salas y el backend se mantienen.

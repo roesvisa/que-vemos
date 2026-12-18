@@ -24,3 +24,25 @@ for(const [i,movie] of movies.entries())s=await req('vote',guest,{movie:movie.id
 assert.equal(s.phase,'results');assert.equal(s.matches.length,Math.ceil(movies.length/2));await req('draw',guest,{},403);const first=await req('draw',host);const second=await req('draw',host);assert.notEqual(first.chosen.id,second.chosen.id);s=await req('final',host);assert.equal(s.phase,'final');assert.equal((await req('state',guest)).chosen.id,s.chosen.id);
 await req('close',host);await req('state',guest,{},404);
 console.log('PASS: sala, exclusión, confirmaciones, privacidad, votos, sorteo y cierre (BD simulada).');
+
+// El modo individual no admite invitados y genera películas al confirmar.
+const soloRoom=crypto.randomUUID(),soloToken='e'.repeat(64);
+async function soloReq(action,payload={},status=200,token=soloToken){
+ const r=await handler(new Request('https://api.example',{method:'POST',body:JSON.stringify({action,token,room:soloRoom,...payload})}));
+ const body=await r.json();assert.equal(r.status,status,JSON.stringify(body));return body;
+}
+s=await soloReq('create',{name:'Tú',duration:'120',mode:'solo'});
+assert.equal(s.mode,'solo');assert.equal(s.people.length,1);
+await soloReq('join',{name:'Otro'},403,guest);
+s=await soloReq('confirm',{prefs});assert.equal(s.phase,'voting');assert.ok(s.movies.length>0);assert.ok(s.movies.every(m=>m.minutes<=120));
+const soloMovies=s.movies;for(const [i,m] of soloMovies.entries())s=await soloReq('vote',{movie:m.id,yes:i===0});
+assert.equal(s.phase,'results');assert.equal(s.matches.length,1);
+s=await soloReq('choose',{movie:s.matches[0].id});assert.equal(s.chosen.id,soloMovies[0].id);
+s=await soloReq('final');assert.equal(s.phase,'final');
+await soloReq('close');await soloReq('state',{},404);
+const groupRoom=crypto.randomUUID();
+await req('create',host,{room:groupRoom,name:'Anfitrión',duration:'120',mode:'group'});
+await req('confirm',host,{room:groupRoom,prefs});
+await req('advance',host,{room:groupRoom},400);
+await req('close',host,{room:groupRoom});
+console.log('PASS: modo individual, privacidad de sesión, recomendaciones, selección y mínimo grupal.');

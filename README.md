@@ -1,6 +1,6 @@
 # ¿Qué vemos?
 
-**v1.2.0** · Aplicación web para elegir una película en pareja o en grupo.
+**v1.3.0** · Aplicación web para elegir una película a solas, en pareja o en grupo.
 
 **Menos decidir, más ver.**
 
@@ -10,6 +10,7 @@ Cuando nadie logra ponerse de acuerdo sobre qué ver, Qué vemos combina prefere
 
 ## Funcionalidades
 
+- Modo individual sin nombre ni invitación; las recomendaciones aparecen al confirmar preferencias.
 - Salas temporales de 2 a 6 personas mediante invitación, sin registro.
 - Preferencias privadas: cuatro géneros de interés, tres exclusiones, año mínimo y duración común.
 - Respuestas inmutables tras confirmar. El anfitrión puede continuar con quienes hayan terminado.
