@@ -235,3 +235,29 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 .page-genres header {margin-bottom:12px}
 .page-pref header .tag {position:absolute;right:0;top:100%;font-size:9px;z-index:1}
 @media(max-height:720px){.page-genres header {margin-bottom:8px}.page-genres .genre-grid {gap:6px;margin:5px 0 8px}.page-genres .genre-card .genre-icon {width:22px;height:22px}.page-genres .genre-dock {padding-top:7px}}
+
+/* Línea de tiempo: selector por décadas con lectura grande y navegación táctil. */
+.page-year header {margin-bottom:24px}
+.page-year .progress {margin-bottom:12px}
+.page-year .eyebrow {margin-bottom:6px}
+.page-year main>p {font-size:14px;margin-bottom:20px}
+.year-picker {display:grid;gap:18px}
+.year-film {border:1px solid var(--line);border-radius:24px;background:var(--panel);overflow:hidden}
+.year-perforations {height:22px;background:repeating-linear-gradient(90deg,transparent 0 8px,var(--bg) 8px 19px,transparent 19px 27px) center / auto 8px no-repeat;opacity:.85}
+.year-display {display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center;gap:4px;padding:20px 14px;background:var(--glow-lime)}
+.year-readout {text-align:center;min-width:0}
+.year-readout span {display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:5px}
+.year-readout strong {display:block;font:800 clamp(54px,16vw,76px)/1 var(--display);color:var(--accent);letter-spacing:-3px;font-variant-numeric:tabular-nums}
+.year-readout strong.year-placeholder {font-size:clamp(42px,12vw,56px);letter-spacing:-1px}
+.year-arrow {width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--accent);font-size:29px;line-height:1;display:grid;place-items:center}
+.year-timeline {padding:0 4px}
+#year-range {appearance:none;-webkit-appearance:none;width:100%;height:44px;border:0;border-radius:0;margin:0;padding:0;background:transparent;accent-color:var(--accent);cursor:pointer;touch-action:pan-y}
+#year-range::-webkit-slider-runnable-track {height:8px;border-radius:999px;background:linear-gradient(90deg,var(--accent) var(--year-progress),var(--line) var(--year-progress))}
+#year-range::-moz-range-track {height:8px;border-radius:999px;background:linear-gradient(90deg,var(--accent) var(--year-progress),var(--line) var(--year-progress))}
+#year-range::-webkit-slider-thumb {appearance:none;-webkit-appearance:none;width:27px;height:27px;margin-top:-9.5px;border-radius:50%;background:var(--accent);border:3px solid var(--bg);box-shadow:0 0 0 1px var(--accent),0 0 18px rgba(212,255,0,.3)}
+#year-range::-moz-range-thumb {width:22px;height:22px;border-radius:50%;background:var(--accent);border:3px solid var(--bg);box-shadow:0 0 0 1px var(--accent),0 0 18px rgba(212,255,0,.3)}
+.year-marks {display:flex;justify-content:space-between;gap:0}
+.year-marks button {background:transparent;color:var(--muted);padding:5px 3px 8px;min-width:42px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.year-marks button.active {color:var(--accent)}
+.year-any {margin:2px 0 0}
+@media(max-height:720px){.year-display {padding-block:12px}.year-picker {gap:12px}.page-year header {margin-bottom:14px}}

@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.3.6 — 2026-12-18
+
+Nuevo título de exclusiones y selector de año por décadas con línea de tiempo deslizable, flechas y año destacado. Se conserva la posibilidad de no establecer año mínimo.
+
 ## 1.3.5 — 2026-12-18
 
 Selección de géneros compacta en tres columnas, encabezado centrado con regreso a la izquierda, instrucciones breves y centradas, y eliminación de abandonar en los dos selectores de géneros.
