@@ -207,9 +207,10 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 .invite-copy-text {flex:1;min-width:0}
 .invite-copy-text b {font-size:14px}
 .invite-url {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--muted);margin-top:5px}
-.copy-invite {flex:none;display:flex;align-items:center;justify-content:center;gap:6px;min-height:54px;padding:10px 12px;border-radius:999px;color:var(--accent-ink);background:var(--accent);font-family:var(--display);font-weight:800;font-size:13px;border:1px solid var(--accent)}
+.copy-invite {flex:none;display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 11px;border-radius:999px;color:var(--text);background:transparent;font-family:var(--display);font-weight:700;font-size:13px;border:1px solid var(--line)}
+.copy-invite:hover {border-color:var(--accent);color:var(--accent)}
 .copy-invite svg {width:17px;height:17px;flex:none}
-.copy-invite.copied {color:var(--accent);background:transparent}
+.copy-invite.copied {color:var(--accent);border-color:var(--line);background:transparent}
 .sr-only {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .lobby-duration b,.lobby-participants h2 {font-size:15px;font-weight:700}
 .lobby-duration span {text-align:right;font-weight:700;font-size:15px}
