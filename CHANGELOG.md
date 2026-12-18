@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.8.0 — 2026-12-18
+
+Moneda tridimensional de cara y peso con lanzamiento, perspectiva, frenado y celebración sincronizados con el resultado. Simplificación de textos en años, coincidencias y detalle.
+
 ## 1.7.1 — 2026-12-18
 
 Vista previa animada de la cinta de años con dos desplazamientos suaves, revelación de la década vecina y regreso al año seleccionado sin modificarlo.
