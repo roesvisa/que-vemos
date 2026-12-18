@@ -1,10 +1,12 @@
-# En común
+# ¿Qué vemos?
 
-**v1.0.0** · Aplicación web para elegir una película en pareja o en grupo.
+**v1.1.0** · Aplicación web para elegir una película en pareja o en grupo.
 
-Cuando nadie logra ponerse de acuerdo sobre qué ver, En común combina preferencias individuales, propone películas y permite votar en privado. Las coincidencias pertenecen a todo el grupo; cuando hay más de una opción, el azar puede decidir.
+**Menos decidir, más ver.**
 
-**[Probar la aplicación online](https://en-comun-peliculas.vercel.app/)**
+Cuando nadie logra ponerse de acuerdo sobre qué ver, Qué vemos combina preferencias individuales, propone películas y permite votar en privado. Las coincidencias pertenecen a todo el grupo; cuando hay más de una opción, el azar puede decidir.
+
+**[Probar la aplicación online](https://que-vemos-peliculas.vercel.app/)**
 
 ## Funcionalidades
 
@@ -52,7 +54,7 @@ También se verificó manualmente un flujo online con dos sesiones independiente
 
 ## Estado
 
-Primera versión funcional, optimizada para móviles. Este proyecto no reproduce películas ni garantiza disponibilidad en plataformas. Las mejoras futuras pueden incluir diseño y animaciones, recomendaciones y nuevos filtros.
+MVP funcional, optimizado para móviles. Este proyecto no reproduce películas ni garantiza disponibilidad en plataformas. Las mejoras futuras pueden incluir diseño y animaciones, recomendaciones y nuevos filtros.
 
 ## Créditos
 
