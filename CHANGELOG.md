@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.3.9 — 2026-12-18
+
+Eliminación de acciones visibles de abandono y CTA principal «¡Veamos las películas!» cuando todos los participantes han confirmado. Se mantiene el avance parcial con confirmación cuando quedan pendientes y se informa a los invitados mientras esperan.
+
 ## 1.3.8 — 2026-12-18
 
 Preferencias simplificadas a tres pasos, confirmación directa desde el año de estreno con el botón Finalizar preferencias y eliminación de la pantalla de resumen.

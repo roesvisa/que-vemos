@@ -148,7 +148,6 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 .no {background:var(--danger);color:var(--text)}
 .yes {background:var(--accent);color:var(--accent-ink)}
 .page-vote .hint {margin:8px 0 0;line-height:1.2}
-.page-vote .vote-leave {min-height:34px;padding:5px;font-family:var(--body);font-size:12px;font-weight:600;flex:none}
 .page-vote .credits {font-size:9px;line-height:1.2;margin:4px 0 0;flex:none}
 .page-vote .credits .logo-mark {font-size:9px}
 .page-vote .error {font-size:12px;padding:8px;margin:5px 0}
