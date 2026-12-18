@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.9.0 — 2026-12-18
+
+Ruleta de afiches recortados sin deformación, miniaturas TMDB optimizadas, aro neón, CTA Girar ruleta y giro reducido a dos tercios. Fundido al detalle tras tres segundos de celebración, también en la moneda.
+
 ## 1.8.2 — 2026-12-18
 
 Duración sin valor predeterminado, CTA Guardar selección y fondo de afiche al 28% que sigue cada cara y desaparece durante el lanzamiento.

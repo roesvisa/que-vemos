@@ -177,31 +177,27 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 .random-art {height:245px;display:grid;place-items:center;position:relative;margin:15px 0;background:var(--glow-lime)}
 .die {width:130px;height:130px;display:grid;place-items:center;font-size:52px;font-weight:800}
 .die {border-radius:25px;background:var(--accent);color:var(--accent-ink)}
-.wheel-stage {width:100%;flex:1;min-height:clamp(290px,48dvh,420px);display:grid;place-items:center;position:relative;isolation:isolate;background:radial-gradient(ellipse,rgba(212,255,0,.12),transparent 65%);margin:12px 0 0}
-.wheel-scale {width:min(82vw,350px,42dvh);aspect-ratio:1;position:relative;transform-origin:center;will-change:transform}
-.wheel-shell {position:relative;width:100%;height:100%;border-radius:50%;background:linear-gradient(145deg,#53617e 0%,#172138 24%,#0b1223 55%,#394861 80%,#182033 100%);border:2px solid #64718a;box-shadow:0 0 0 4px #090D16,0 0 0 5px #39465f,0 12px 35px #090D16,0 0 36px rgba(212,255,0,.15);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.wheel-stage {width:100%;flex:1;min-height:clamp(290px,48dvh,440px);display:grid;place-items:center;position:relative;isolation:isolate;background:radial-gradient(ellipse,rgba(212,255,0,.12),transparent 65%);margin:12px 0 0}
+.wheel-scale {width:min(86vw,410px,48dvh);aspect-ratio:1;position:relative;transform-origin:center;will-change:transform}
+.wheel-shell {position:relative;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle,#141B2D 0 84%,#232E47 85% 88%,#141B2D 89% 97%,#53617e 98%);border:2px solid #394861;box-shadow:0 0 0 3px #090D16,0 0 0 5px #232E47,0 0 30px rgba(212,255,0,.12);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .wheel-shell.dragging {cursor:grabbing}
 .wheel-shell.spinning {cursor:default;pointer-events:none}
-.wheel-disc {position:absolute;inset:6%;border-radius:50%;overflow:hidden;isolation:isolate;border:2px solid #8391aa;box-shadow:0 0 0 2px #080e1c,inset 0 0 18px #090D1650;will-change:transform}
-.wheel-disc::after {content:"";position:absolute;inset:0;pointer-events:none;border-radius:50%;background:radial-gradient(circle,transparent 52%,#090D1640 100%),linear-gradient(135deg,#ffffff1c,transparent 40%,#090d161f);z-index:2}
-.wheel-sector {position:absolute;inset:0;transform:rotate(var(--sector-angle));pointer-events:none}
-.wheel-label {position:absolute;left:50%;top:23%;width:33%;transform:translate(-50%,-50%) rotate(90deg);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--display);font-weight:800;font-size:clamp(10px,3.5vw,15px);line-height:1.3;letter-spacing:-.02em;color:var(--label-ink)}
-.wheel-lights {position:absolute;inset:0;pointer-events:none}
-.wheel-bulb {position:absolute;width:2.9%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 38% 32%,#fff 0%,#f8ffca 28%,#D4FF00 65%,#899f18 100%);box-shadow:0 0 5px #D4FF00,0 0 10px #D4FF0070;border:1px solid #8e9b57}
-.wheel-bulb:nth-child(3n) {background:radial-gradient(circle at 38% 32%,#fff 0%,#ffcee6 28%,#FF2E93 65%,#9d2361 100%);box-shadow:0 0 6px #FF2E93}
-.wheel-hub {position:absolute;inset:42%;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 25%,#414f70,#141B2D 65%);border:2px solid #a2b1cf;box-shadow:0 2px 10px #090D16aa,0 0 0 3px #101729;color:var(--accent);font-size:clamp(18px,6vw,28px);pointer-events:none}
-.wheel-pointer {position:absolute;top:-5%;left:50%;width:12%;height:15%;transform:translateX(-50%);background:linear-gradient(135deg,#fff,#D4FF00 45%,#a3c200);clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 3px 3px #090D16);z-index:3;pointer-events:none}
-.spinning .wheel-bulb {animation:wheel-bulb .65s ease-in-out infinite alternate;animation-delay:var(--bulb-delay)}
- .landed .wheel-bulb {background:radial-gradient(circle,#fff 15%,#D4FF00 70%);box-shadow:0 0 9px #D4FF00,0 0 15px #D4FF00;animation:wheel-win-light .55s ease-in-out 5 alternate;animation-delay:calc(var(--bulb-delay) / 2)}
-.landed .wheel-disc::before {content:"";position:absolute;inset:0;z-index:2;border-radius:50%;background:var(--winner-mask);pointer-events:none}
-.landed .wheel-disc::after {background:var(--winner-gleam);z-index:3;animation:wheel-win-gleam .65s ease-in-out 4 alternate}
-.landed .winning-sector {z-index:4}
-.landed .wheel-hub {border-color:var(--accent);box-shadow:0 0 22px var(--accent),0 0 0 3px #101729}
-.landed .wheel-pointer {background:#fff}
-@keyframes wheel-win-light {from{opacity:.55}to{opacity:1;box-shadow:0 0 10px #fff,0 0 16px #D4FF00}}
-@keyframes wheel-win-gleam {from{opacity:.6}to{opacity:1}}
-@keyframes wheel-bulb {from{opacity:.35}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.spinning .wheel-bulb,.landed .wheel-bulb,.landed .wheel-disc::after{animation:none}}
+.wheel-disc {position:absolute;inset:7.5%;border-radius:50%;background:#090D16;overflow:hidden;isolation:isolate;will-change:transform}
+.wheel-art {display:block;width:100%;height:100%;pointer-events:none}
+.wheel-sector {pointer-events:none;transition:opacity .35s ease}
+.wheel-lights {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.wheel-neon {filter:drop-shadow(0 0 3px var(--light-color))}
+.wheel-hub {position:absolute;inset:39%;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 25%,#232E47,#090D16 70%);border:3px solid var(--accent);box-shadow:0 0 15px rgba(212,255,0,.4);color:var(--accent);font-size:clamp(22px,8vw,36px);pointer-events:none}
+.wheel-pointer {position:absolute;top:-4%;left:50%;width:10%;height:13%;transform:translateX(-50%);background:linear-gradient(135deg,#f2ff9e,#D4FF00 45%,#8ca500);clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 0 6px #D4FF00);z-index:3;pointer-events:none}
+.spinning .wheel-neon {animation:wheel-neon .65s ease-in-out infinite alternate;animation-delay:var(--bulb-delay)}
+.landed .wheel-neon {animation:wheel-neon .5s ease-in-out 6 alternate;animation-delay:var(--bulb-delay)}
+.landed .wheel-sector:not(.winning-sector) {opacity:.34}
+.landed .winning-sector .wheel-outline {stroke:var(--accent);stroke-width:4;filter:drop-shadow(0 0 4px #d4ff00);animation:wheel-win-gleam .65s ease-in-out 4 alternate}
+.landed .wheel-hub {box-shadow:0 0 26px var(--accent),0 0 0 3px #101729}
+.landed .wheel-pointer {background:#efff96}
+@keyframes wheel-win-gleam {from{opacity:.65}to{opacity:1}}
+@keyframes wheel-neon {from{opacity:.5}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.spinning .wheel-neon,.landed .wheel-neon,.landed .winning-sector .wheel-outline{animation:none}}
 
 .spin {animation:spin .7s ease-in-out}
 @keyframes spin {to{transform:rotate(720deg) scale(.85)}}
