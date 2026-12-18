@@ -279,3 +279,13 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 @media (max-height:720px){.year-readout {min-height:128px}.page-year header {margin-bottom:14px}}
 
 .final-preferences-hint {margin:0;text-align:center;font-size:12px;color:var(--muted)}
+
+/* Encabezado coherente en pantallas con navegación hacia atrás. */
+.has-back header,.page-final header {position:relative;justify-content:center;min-height:48px}
+.has-back header .logo,.page-final header .logo {font-size:26px;gap:11px}
+.has-back header .logo i,.page-final header .logo i {width:35px;height:35px;border-radius:11px}
+.has-back header>.icon {position:absolute;left:0;top:50%;transform:translateY(-50%);display:grid;place-items:center}
+.has-back header>.tag,.page-final header>.tag {position:absolute;right:0;top:100%;font-size:9px}
+.page-picked header,.page-final header {margin-bottom:22px}
+.chosen-movie h1 {margin-bottom:20px}
+@media(max-width:340px){.has-back header .logo,.page-final header .logo {font-size:22px}}

@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.4.2 — 2026-12-18
+
+Confirmación de película simplificada, encabezado centrado con regreso a la izquierda y textos adaptados al modo individual o grupal.
+
 ## 1.4.1 — 2026-12-18
 
 Carrusel en abanico para las coincidencias, navegación por deslizamiento y controles, y nuevos textos de acciones.
