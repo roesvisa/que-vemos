@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.8.1 — 2026-12-18
+
+Moneda interactiva con volteo lateral por arrastre o toque, demostración automática tras cinco segundos y títulos asociados a cada cara. Lanzamiento en la mitad del tiempo y proyección estable del canto y las caras.
+
 ## 1.8.0 — 2026-12-18
 
 Moneda tridimensional de cara y peso con lanzamiento, perspectiva, frenado y celebración sincronizados con el resultado. Simplificación de textos en años, coincidencias y detalle.

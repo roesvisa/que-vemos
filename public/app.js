@@ -375,38 +375,93 @@ async function spinWheel(direction=1){
 // lands on its corresponding side (index 0 = cara, index 1 = peso).
 const coinProfile='<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="M22 85c1-8 9-13 18-18l1-10c-8-5-12-12-12-23 0-14 10-24 25-24 12 0 21 7 23 18l1 9 8 11c2 3 0 5-4 5h-5l-2 8c-1 5-5 8-11 7l-8-1 1 7 16 11Z"/><path d="M64 37h5" stroke="#afbc37" stroke-width="2.5" stroke-linecap="round"/></svg>';
 function coinMarkup(movies){
- const edge=Array.from({length:7},(_,i)=>'<i class="coin-edge" style="--coin-layer:'+(i-3)+'"></i>').join('');
- return '<div class="coin-stage" role="img" aria-label="Moneda: cara, '+esc(movies[0].title)+'; peso, '+esc(movies[1].title)+'"><div class="coin-shadow"></div><div class="coin-flight"><div class="coin-object">'+edge+'<div class="coin-face coin-heads"><div class="coin-engraving">'+coinProfile+'</div></div><div class="coin-face coin-tails"><div class="coin-engraving"><span>$</span></div></div></div></div></div><div class="center coin-caption"><h2>La moneda</h2><p id="coin-result" aria-live="polite"></p></div>';
+ return '<div class="coin-stage"><div class="coin-shadow"></div><button type="button" class="coin-flight" aria-label="Voltear moneda: '+esc(movies[0].title)+'" aria-describedby="coin-title"><span class="coin-object" aria-hidden="true" data-side="0"><i class="coin-rim"></i><span class="coin-face coin-heads"><span class="coin-engraving">'+coinProfile+'</span></span><span class="coin-face coin-tails" hidden><span class="coin-engraving"><span>$</span></span></span></span></button></div><div class="center coin-caption"><h2 id="coin-title" aria-live="polite">'+esc(movies[0].title)+'</h2></div>';
+}
+// Project a solid coin as one rim and one visible face. Keeping the surfaces
+// on separate 2D planes avoids overlapping 3D layers and edge-on flicker.
+function paintCoin(coin,angle,axis='x',announce=true){
+ const radians=angle*Math.PI/180,c=Math.cos(radians),s=Math.sin(radians),side=c>=0?0:1;
+ const face=Math.abs(c),rim=Math.min(1,Math.hypot(face,.058*s)),shift=2.9*s*(side===0?1:-1);
+ coin.style.setProperty('--face-x',axis==='y'?face:1);coin.style.setProperty('--face-y',axis==='x'?face:1);
+ coin.style.setProperty('--rim-x',axis==='y'?rim:1);coin.style.setProperty('--rim-y',axis==='x'?rim:1);
+ coin.style.setProperty('--face-dx',axis==='y'?shift+'%':'0%');coin.style.setProperty('--face-dy',axis==='x'?shift+'%':'0%');
+ if(Number(coin.dataset.side)!==side){coin.dataset.side=String(side);coin.querySelector('.coin-heads').hidden=side!==0;coin.querySelector('.coin-tails').hidden=side!==1}
+ if(announce){
+  const title=snapshot?.matches[side]?.title||'',caption=document.querySelector('#coin-title');
+  if(caption&&caption.textContent!==title)caption.textContent=title;
+  coin.closest('button')?.setAttribute('aria-label','Voltear moneda: '+title);
+ }
+ return side;
+}
+let stopCoinPreview=null;
+function initCoin(){
+ const stage=document.querySelector('.coin-stage'),flight=stage?.querySelector('.coin-flight'),coin=stage?.querySelector('.coin-object');
+ if(!coin)return;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let frameId=0,timer,angle=0,pointer=null,startX=0,startAngle=0,dragged=false,suppressClick=false;
+ function clearPreview(){clearTimeout(timer);cancelAnimationFrame(frameId);frameId=0}
+ function settle(target,ms=360){
+  cancelAnimationFrame(frameId);
+  const from=angle,begin=performance.now();
+  function frame(now){
+   if(!coin.isConnected||voteAnimating)return;
+   const t=reduced?1:Math.min(1,(now-begin)/ms),e=t*t*(3-2*t);
+   angle=from+(target-from)*e;paintCoin(coin,angle,'y');
+   if(t<1)frameId=requestAnimationFrame(frame);else{angle=Math.round(target/180)%2*180;paintCoin(coin,angle,'y');frameId=0}
+  }
+  frameId=requestAnimationFrame(frame);
+ }
+ function flip(){if(voteAnimating||busy||!coin.isConnected)return;clearPreview();settle(Math.round(angle/180)*180+180)}
+ stopCoinPreview=()=>{clearPreview();const side=Number(coin.dataset.side);angle=side*180;paintCoin(coin,angle,'y');return side};
+ if(!reduced)timer=setTimeout(()=>{if(coin.isConnected&&!voteAnimating&&!busy&&pointer===null)flip()},5000);
+ flight.addEventListener('pointerdown',e=>{
+  if(busy||voteAnimating||pointer!==null||(e.pointerType==='mouse'&&e.button!==0))return;
+  clearPreview();pointer=e.pointerId;startX=e.clientX;startAngle=angle;dragged=false;suppressClick=false;flight.setPointerCapture(pointer);
+ });
+ flight.addEventListener('pointermove',e=>{
+  if(e.pointerId!==pointer)return;
+  const dx=e.clientX-startX;
+  if(Math.abs(dx)>5){dragged=true;voteDragging=true;flight.classList.add('dragging')}
+  if(dragged){e.preventDefault();angle=startAngle+Math.max(-180,Math.min(180,dx/flight.offsetWidth*225));paintCoin(coin,angle,'y')}
+ });
+ function finish(e,cancel=false){
+  if(e.pointerId!==pointer)return;
+  pointer=null;voteDragging=false;flight.classList.remove('dragging');
+  if(dragged){suppressClick=true;const dx=e.clientX-startX,target=cancel||Math.abs(dx)<24?Math.round(startAngle/180)*180:Math.round(startAngle/180)*180+Math.sign(dx)*180;settle(target);setTimeout(()=>suppressClick=false,0)}
+  dragged=false;
+ }
+ flight.addEventListener('pointerup',e=>finish(e));flight.addEventListener('pointercancel',e=>finish(e,true));flight.addEventListener('lostpointercapture',e=>finish(e,true));
+ flight.addEventListener('click',e=>{if(suppressClick){e.preventDefault();return}flip()});
 }
 async function tossCoin(){
  const stage=document.querySelector('.coin-stage'),flight=stage?.querySelector('.coin-flight'),coin=stage?.querySelector('.coin-object'),shadow=stage?.querySelector('.coin-shadow');
  if(busy||voteAnimating||!coin||!snapshot?.me.host)return;
  const old=snapshot,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const initialSide=stopCoinPreview?.()??Number(coin.dataset.side);
  voteAnimating=true;revision++;error='';stage.classList.add('tossing');
  root.querySelectorAll('button').forEach(b=>b.disabled=true);
  document.querySelector('#draw').textContent='Lanzando…';
+ document.querySelector('#coin-title').textContent='';
  try{
   const result=await rpc('draw'),index=old.matches.findIndex(m=>String(m.id)===String(result.chosen?.id));
   if(index<0||index>1)throw Error('No pudimos mostrar el resultado del sorteo.');
-  const landing=360*12+index*180,lift=Math.min(112,stage.clientHeight*.29);
+  const start=initialSide*180,landing=start+360*12+(index===initialSide?0:180),lift=Math.min(112,stage.clientHeight*.29);
   await new Promise(resolve=>{
-   const begin=performance.now(),duration=reduced?250:WHEEL_TOTAL;
+   const begin=performance.now(),duration=reduced?250:WHEEL_TOTAL/2;
    function frame(now){
     const t=Math.min(1,(now-begin)/duration);
     // Parabolic arc, receding into depth at its peak, returning to full size.
     const arc=reduced?0:4*t*(1-t),ease=wheelEase(t);
     flight.style.transform='translateY('+(-lift*arc)+'px) scale('+(1-.46*arc)+')';
-    coin.style.transform='rotateX('+(reduced?index*180:landing*ease)+'deg)';
+    paintCoin(coin,reduced?index*180:start+(landing-start)*ease,'x',false);
     shadow.style.transform='translateX(-50%) scale('+(1-.40*arc)+')';
     shadow.style.opacity=String(.55-.35*arc);
     if(t<1)requestAnimationFrame(frame);else resolve();
    }
    requestAnimationFrame(frame);
   });
-  coin.style.transform='rotateX('+(index*180)+'deg)';
+  paintCoin(coin,index*180,'x');
   stage.classList.remove('tossing');stage.classList.add('coin-landed');
-  document.querySelector('.coin-caption h2').textContent=index===0?'¡Cara!':'¡Peso!';
-  document.querySelector('#coin-result').textContent=result.chosen.title;
   await new Promise(resolve=>setTimeout(resolve,reduced?150:WHEEL_PAUSE));
   snapshot=result;refreshPage(old);page='picked';
  }catch(e){error=e.message;if([403,404].includes(e.status)){closed=true;page='gone'}}
@@ -436,7 +491,7 @@ function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'h
  }
  document.querySelector('#screen').innerHTML=errorHtml+html+'<div class="credits"><span class="logo-mark">TMDB</span> · <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">The Movie Database</a><br>This product uses the TMDB API but is not endorsed or certified by TMDB.</div>';
  if(page==='pref'&&step===2)initYearReel();
- if(page==='vote')initSwipe();if(page==='matches')initMatchFan();if(page==='random')initWheel();if(page==='picked'||page==='final')updateSynopsisMore();if(scroll)window.scrollTo(0,0);
+ if(page==='vote')initSwipe();if(page==='matches')initMatchFan();if(page==='random'){initWheel();initCoin()}if(page==='picked'||page==='final')updateSynopsisMore();if(scroll)window.scrollTo(0,0);
 }
 function updateSynopsisMore(){const p=document.querySelector('.chosen-synopsis'),b=document.querySelector('.chosen-more');if(p&&b)b.hidden=p.scrollHeight<=p.clientHeight+1}
 window.addEventListener('resize',updateSynopsisMore);
