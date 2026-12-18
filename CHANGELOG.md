@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.3.7 — 2026-12-18
+
+Cinta de años deslizable con ajuste al fotograma central, gesto animado, opción Sin preferencia al final y eliminación de flechas, barra y acción de abandono en este paso.
+
 ## 1.3.6 — 2026-12-18
 
 Nuevo título de exclusiones y selector de año por décadas con línea de tiempo deslizable, flechas y año destacado. Se conserva la posibilidad de no establecer año mínimo.
