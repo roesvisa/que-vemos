@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.10.1 — 2026-12-18
+
+Textos de selección de modo: «Solo yo» y «En compañía».
+
 ## 1.10.0 — 2026-12-18
 
 Nuevo logotipo SVG y favicon; afiches optimizados según contexto, prioridad de carga, precarga acotada y reducción de renderizados durante votación.
