@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.5.0 — 2026-12-18
+
+Tómbola de películas con sectores y títulos reales, luces, giro por arrastre o botón, puntero fijo, desaceleración de 3,5 segundos y acercamiento al resultado del servidor.
+
 ## 1.4.5 — 2026-12-18
 
 Texto de búsqueda de una nueva ronda: Ver otras opciones.
