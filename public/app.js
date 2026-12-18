@@ -291,7 +291,7 @@ function wheelTarget(start,index,count,direction=1){
  const angle=-index*360/count;
  return start+direction*(360*13+mod360(direction*(angle-start)));
 }
-const WHEEL_FAST=14000/3,WHEEL_SLOW=28000/9,WHEEL_TOTAL=WHEEL_FAST+WHEEL_SLOW,WHEEL_PAUSE=3000,COIN_TOSS=17500/3;
+const WHEEL_FAST=3000,WHEEL_SLOW=2000,WHEEL_TOTAL=WHEEL_FAST+WHEEL_SLOW,WHEEL_PAUSE=1500,COIN_TOSS=17500/3,COIN_PAUSE=3000;
 const WHEEL_BRAKE=WHEEL_FAST/WHEEL_TOTAL;
 function wheelEase(t){const u=Math.max(0,(t-WHEEL_BRAKE)/(1-WHEEL_BRAKE));return t<=WHEEL_BRAKE?t*1.25:.75+.25*(2*u-u*u)}
 // Positive rotation is clockwise in screen coordinates.
@@ -351,8 +351,8 @@ function initWheel(){
  shell.addEventListener('pointercancel',e=>{if(e.pointerId===pointer)reset()});
  shell.addEventListener('lostpointercapture',e=>{if(e.pointerId===pointer)reset()});
 }
-async function revealDrawResult(result,old,reduced){
- await new Promise(resolve=>setTimeout(resolve,reduced?150:WHEEL_PAUSE));
+async function revealDrawResult(result,old,reduced,pause=WHEEL_PAUSE){
+ await new Promise(resolve=>setTimeout(resolve,reduced?150:pause));
  if(!reduced)await document.querySelector('#screen').animate([{opacity:1},{opacity:0}],{duration:230,easing:'ease-in-out',fill:'forwards'}).finished;
  snapshot=result;refreshPage(old);page='picked';voteAnimating=false;render(true);
  if(!reduced)document.querySelector('#screen').animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'});
@@ -476,7 +476,7 @@ async function tossCoin(){
   });
   paintCoin(coin,index*180,'x');
   stage.classList.remove('tossing');stage.classList.add('coin-landed');
-  await revealDrawResult(result,old,reduced);
+  await revealDrawResult(result,old,reduced,COIN_PAUSE);
  }catch(e){error=e.message;if([403,404].includes(e.status)){closed=true;page='gone'}}
  finally{if(voteAnimating){voteAnimating=false;render(true)}}
 }

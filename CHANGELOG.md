@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.9.1 — 2026-12-18
+
+Ruleta: 3 segundos de giro rápido, 2 de desaceleración y 1,5 de celebración; se conserva el fundido de 530 ms y la duración de la moneda.
+
 ## 1.9.0 — 2026-12-18
 
 Ruleta de afiches recortados sin deformación, miniaturas TMDB optimizadas, aro neón, CTA Girar ruleta y giro reducido a dos tercios. Fundido al detalle tras tres segundos de celebración, también en la moneda.
