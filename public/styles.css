@@ -186,17 +186,18 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 @media(prefers-reduced-motion:reduce) {*{animation:none!important;transition:none!important}}
 
 /* Creación de sesión: selección de compañía y duración */
-.page-create header,.page-setup header {position:relative;justify-content:center;min-height:48px;margin-bottom:40px}
-.page-create header .logo,.page-setup header .logo {font-size:26px;gap:11px}
-.page-create header .logo i,.page-setup header .logo i {width:35px;height:35px;border-radius:11px}
-.page-create header .logo i svg,.page-setup header .logo i svg {width:20px;height:20px}
-.page-create header .icon,.page-setup header .icon {position:absolute;left:0;top:50%;transform:translateY(-50%);display:grid;place-items:center}
+.page-create header,.page-setup header,.page-setupName header {position:relative;justify-content:center;min-height:48px;margin-bottom:40px}
+.page-create header .logo,.page-setup header .logo,.page-setupName header .logo {font-size:26px;gap:11px}
+.page-create header .logo i,.page-setup header .logo i,.page-setupName header .logo i {width:35px;height:35px;border-radius:11px}
+.page-create header .logo i svg,.page-setup header .logo i svg,.page-setupName header .logo i svg {width:20px;height:20px}
+.page-create header .icon,.page-setup header .icon,.page-setupName header .icon {position:absolute;left:0;top:50%;transform:translateY(-50%);display:grid;place-items:center}
 .setup-heading {margin:4px 0 26px}
 .watch-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .watch-card {position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;min-height:172px;min-width:0;padding:18px 8px;background:var(--panel);border:1px solid var(--line);border-radius:24px;font-family:var(--display);font-size:clamp(16px,4.7vw,23px);font-weight:800;transition:background .15s,border-color .15s}
 .watch-icon {display:grid;place-items:center;width:64px;height:64px;color:var(--accent);background:var(--glow-lime)}
 .watch-icon svg {width:49px;height:49px;stroke-width:1.35}
 .watch-card:hover,.watch-card.active {border-color:var(--accent);background:linear-gradient(145deg,rgba(212,255,0,.08),var(--panel))}
-.page-setup .field {margin-bottom:24px}
+.name-form {width:100%;max-width:360px;align-self:center}
+.name-form input {margin-top:0;text-align:center;font-size:18px;min-height:54px}
 .page-create .credits {margin-top:auto;padding-top:30px}
-@media (max-width:340px) {.page-create header .logo,.page-setup header .logo {font-size:22px}.watch-card {min-height:150px}}
+@media (max-width:340px) {.page-create header .logo,.page-setup header .logo,.page-setupName header .logo {font-size:22px}.watch-card {min-height:150px}}

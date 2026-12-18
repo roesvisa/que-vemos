@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.3.2 — 2026-12-18
+
+Modo acompañado: nombre y duración en pantallas separadas, nombre centrado y navegación hacia atrás con datos conservados.
+
 ## 1.3.1 — 2026-12-18
 
 Títulos principales de pantallas interiores centrados, con tamaño compartido y adaptable. Se conserva el estilo del eslogan de inicio y de los títulos de películas.
