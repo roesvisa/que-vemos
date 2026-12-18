@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.3.1 — 2026-12-18
+
+Títulos principales de pantallas interiores centrados, con tamaño compartido y adaptable. Se conserva el estilo del eslogan de inicio y de los títulos de películas.
+
 ## 1.3.0 — 2026-12-18
 
 Selector Solo / Acompañado, duración y nombre condicionales, encabezado centrado y regreso a la izquierda. El modo individual permite completar preferencias, votar y elegir una película sin invitaciones; conserva las reglas del modo grupal.
