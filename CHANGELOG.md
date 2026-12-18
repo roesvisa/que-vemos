@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.8.2 — 2026-12-18
+
+Duración sin valor predeterminado, CTA Guardar selección y fondo de afiche al 28% que sigue cada cara y desaparece durante el lanzamiento.
+
 ## 1.8.1 — 2026-12-18
 
 Moneda interactiva con volteo lateral por arrastre o toque, demostración automática tras cinco segundos y títulos asociados a cada cara. Lanzamiento en la mitad del tiempo y proyección estable del canto y las caras.

@@ -352,3 +352,13 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 @keyframes coin-reveal {from{filter:drop-shadow(0 0 8px #d4ff0033)}to{filter:drop-shadow(0 0 26px #d4ff00b0)}}
 .page-picked .actions .ghost {padding:7px 10px;min-height:36px}
 @media(prefers-reduced-motion:reduce){.coin-stage.coin-landed .coin-flight{animation:none}}
+
+/* Movie artwork follows the coin face and stays completely hidden in flight. */
+.coin-backdrops {position:absolute;inset:-6px 0;z-index:0;overflow:hidden;pointer-events:none;mask-image:linear-gradient(to bottom,transparent 0%,#000 17%,#000 79%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 17%,#000 79%,transparent 100%)}
+.coin-backdrop {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 38%;opacity:0;transition:opacity .22s ease}
+.coin-stage[data-side="0"] .coin-backdrop[data-side="0"],.coin-stage[data-side="1"] .coin-backdrop[data-side="1"] {opacity:.28}
+.coin-stage.tossing .coin-backdrops,.coin-stage.tossing+.coin-caption {visibility:hidden}
+.coin-stage.tossing .coin-backdrop {transition:none}
+.coin-shadow {z-index:1}
+.coin-flight {z-index:2}
+@media(prefers-reduced-motion:reduce){.coin-backdrop{transition:none}}
