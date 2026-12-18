@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.4.4 — 2026-12-18
+
+Ajustes de texto en coincidencias y confirmación de película; regreso secundario a coincidencias.
+
 ## 1.4.3 — 2026-12-18
 
 Carrusel de coincidencias con movimiento orbital continuo, profundidad, sombras y oscurecimiento progresivos, sin flechas ni indicadores visibles.
