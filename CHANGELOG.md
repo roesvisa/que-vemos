@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.4.1 — 2026-12-18
+
+Carrusel en abanico para las coincidencias, navegación por deslizamiento y controles, y nuevos textos de acciones.
+
 ## 1.4.0 — 2026-12-18
 
 Votación con cartas apiladas y salida animada completa, CTA Me interesa, sin acción de abandono. Nuevas rondas de hasta cinco películas, priorizando afinidad de géneros sobre calidad del catálogo.
