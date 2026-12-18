@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.9.3 — 2026-12-18
+
+Iluminación metálica de la moneda dependiente de su ángulo, reflejos especulares, canto estriado y sombra de vuelo más suave, sin modificar la geometría ni los tiempos.
+
 ## 1.9.2 — 2026-12-18
 
 Fundido de 280 ms para la portada de fondo antes del lanzamiento de la moneda y al revelar el resultado.

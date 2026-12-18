@@ -334,12 +334,19 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 .coin-flight.dragging {cursor:grabbing}
 .coin-flight:disabled {opacity:1;cursor:default;pointer-events:none}
 .coin-object {display:block;position:relative;width:100%;height:100%;pointer-events:none}
-.coin-rim {position:absolute;inset:0;border-radius:50%;background:repeating-linear-gradient(110deg,#7b9410 0 3px,#c4dd41 3px 5px,#9bac19 5px 7px);transform:scale(var(--rim-x,1),var(--rim-y,1));will-change:transform}
-.coin-face {position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;border:2px solid #e6ff75;background:linear-gradient(145deg,#f4ffb0 0%,#adcc16 26%,#6e8a08 52%,#c8ea28 75%,#ecff82 100%);box-shadow:inset 0 0 0 3px #75890f,inset 0 0 0 6px #d9ef65,inset 0 0 14px #3548007a;color:#435700;transform:translate(var(--face-dx,0%),var(--face-dy,0%)) scale(var(--face-x,1),var(--face-y,1));will-change:transform}
+.coin-rim {position:absolute;inset:0;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#faffcc99 0%,transparent 32%,#10190080 69%,#e3ff5770 100%),repeating-linear-gradient(110deg,#536805 0 2px,#c4dd41 2px 3px,#82980e 3px 5px);transform:scale(var(--rim-x,1),var(--rim-y,1));will-change:transform}
+.coin-face {position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;border:2px solid #e6ff75;background:linear-gradient(145deg,#f4ffb0 0%,#adcc16 26%,#6e8a08 52%,#c8ea28 75%,#ecff82 100%);box-shadow:inset 0 0 0 3px #75890f,inset 0 0 0 6px #d9ef65,inset 0 0 14px #3548007a;color:#435700;overflow:hidden;isolation:isolate;transform:translate(var(--face-dx,0%),var(--face-dy,0%)) scale(var(--face-x,1),var(--face-y,1));will-change:transform}
 .coin-face[hidden] {display:none}
-.coin-engraving {width:82%;height:82%;border:2px dotted #6e840e;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 22%,#edff8c,#b4cf30 60%,#879b0c);box-shadow:inset 0 1px 5px #53660080}
-.coin-engraving svg {width:76%;height:76%;filter:drop-shadow(1px 2px 0 #e9ff83)}
-.coin-engraving span {font:800 clamp(60px,21vw,100px)/1 var(--display);text-shadow:1px 2px 0 #e9ff83}
+/* Projected light follows the face angle; only opacity and transforms animate. */
+.coin-rim::after {content:"";position:absolute;inset:0;background:linear-gradient(150deg,transparent 25%,#f6ffc9 46%,#f6ffc940 49%,transparent 64%);opacity:var(--rim-glint,.2);pointer-events:none}
+.coin-face::before,.coin-face::after {content:"";position:absolute;pointer-events:none;inset:0;border-radius:50%}
+.coin-face::before {z-index:1;background:linear-gradient(140deg,#f5ffdb34 0%,transparent 34%,#192700a6 100%);opacity:var(--face-shade,.27)}
+.coin-face::after {z-index:2;inset:-40%;border-radius:0;background:linear-gradient(115deg,transparent 35%,#f9ffe52e 43%,#ffffe8d9 49%,#eeff9c52 53%,transparent 64%);transform:translate3d(var(--glint-x,-32%),var(--glint-y,0%),0);opacity:var(--face-glint,.20)}
+.coin-engraving {position:relative}
+
+.coin-engraving {width:82%;height:82%;border:2px dotted #6e840e;border-radius:50%;display:grid;place-items:center;background:radial-gradient(ellipse at 28% 18%,#f1ffa5 0%,#c4e244 38%,#a8c223 72%,#788d0b 100%);box-shadow:inset 0 2px 6px #53660090,inset 0 -2px 4px #ecff9b80}
+.coin-engraving svg {width:76%;height:76%;filter:drop-shadow(-1px -1px 0 #273a0080) drop-shadow(1px 2px 0 #f4ffa8)}
+.coin-engraving span {font:800 clamp(60px,21vw,100px)/1 var(--display);text-shadow:-1px -1px 0 #273a0080,1px 2px 0 #f4ffa8}
 .coin-shadow {position:absolute;left:50%;top:84%;width:42%;height:7%;border-radius:50%;background:radial-gradient(ellipse,#080d17aa,transparent 72%);transform:translateX(-50%);opacity:.55;pointer-events:none}
 .coin-caption {min-height:58px}
 .coin-caption h2 {margin:0 0 5px;min-height:2.3em;display:grid;place-items:center;text-wrap:balance}

@@ -398,6 +398,16 @@ function paintCoin(coin,angle,axis='x',announce=true){
  coin.style.setProperty('--face-x',axis==='y'?face:1);coin.style.setProperty('--face-y',axis==='x'?face:1);
  coin.style.setProperty('--rim-x',axis==='y'?rim:1);coin.style.setProperty('--rim-y',axis==='x'?rim:1);
  coin.style.setProperty('--face-dx',axis==='y'?shift+'%':'0%');coin.style.setProperty('--face-dy',axis==='x'?shift+'%':'0%');
+ // Fixed key light: the specular band crosses the curved metal as its normal turns.
+ // Clamp the highlights at edge-on angles to avoid flashing or changing its silhouette.
+ const tilt=s*(side===0?1:-1),glint=Math.pow(Math.max(0,1-Math.abs(tilt-.38)),5)*face;
+ const sweep=(tilt*64-10).toFixed(2)+'%';
+ coin.style.setProperty('--glint-x',axis==='y'?sweep:'-8%');
+ coin.style.setProperty('--glint-y',axis==='x'?sweep:'0%');
+ coin.style.setProperty('--face-glint',(.12+.68*glint).toFixed(3));
+ coin.style.setProperty('--face-shade',(.24+.26*(1-face)+.13*Math.max(0,-tilt)).toFixed(3));
+ coin.style.setProperty('--rim-glint',(.18+.55*Math.pow(Math.abs(s),3)).toFixed(3));
+
  if(Number(coin.dataset.side)!==side){coin.dataset.side=String(side);coin.querySelector('.coin-heads').hidden=side!==0;coin.querySelector('.coin-tails').hidden=side!==1}
  if(announce){
   const stage=coin.closest('.coin-stage');if(stage&&stage.dataset.side!==String(side))stage.dataset.side=String(side);
@@ -468,7 +478,7 @@ async function tossCoin(){
     const arc=reduced?0:4*t*(1-t),ease=wheelEase(t);
     flight.style.transform='translateY('+(-lift*arc)+'px) scale('+(1-.46*arc)+')';
     paintCoin(coin,reduced?index*180:start+(landing-start)*ease,'x',false);
-    shadow.style.transform='translateX(-50%) scale('+(1-.40*arc)+')';
+    shadow.style.transform='translateX(-50%) scale('+(1+.30*arc)+','+(1+.15*arc)+')';
     shadow.style.opacity=String(.55-.35*arc);
     if(t<1)requestAnimationFrame(frame);else resolve();
    }
