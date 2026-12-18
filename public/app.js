@@ -63,7 +63,24 @@ function showSynopsis() {
   modal.querySelector('button')?.focus();
 }
 const invite=()=>{const u=new URL(location.href);u.search='';u.searchParams.set('room',roomId);return u.href};
-function closeModal(){modal.innerHTML=''}
+function closeModal(){
+ const creditsOpen=!!modal.querySelector('.credits-dialog');modal.innerHTML='';
+ if(creditsOpen){root.inert=false;document.querySelector('.credits-link')?.focus({preventScroll:true})}
+}
+function showCredits(){
+ modal.innerHTML='<div class="overlay" onclick="if(event.target===this)closeModal()"><section class="dialog credits-dialog" role="dialog" aria-modal="true" aria-labelledby="credits-title"><div class="credits-heading"><h2 id="credits-title">Créditos</h2><button type="button" class="icon credits-close" aria-label="Cerrar créditos" onclick="closeModal()">'+crossIcon+'</button></div><div class="credits-creator"><div class="logo"><i>'+playIcon+'</i> Qué vemos</div><h3>Rodrigo Vilches</h3><p class="creator-role">Creador y Product Designer</p><p>Una idea que nació de esas noches en pareja en las que cuesta decidir qué película ver. Diseñada para dedicar menos tiempo a elegir y más a disfrutar, a solas o en compañía.</p><p>Desarrollada con el apoyo de <strong>Codex</strong> y <strong>Antigravity</strong>.</p></div><div class="credits-source"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer"><img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB · The Movie Database" width="80" height="58"></a><p>Información y afiches de películas proporcionados por The Movie Database (TMDB).</p><p class="tmdb-notice" lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>'+btn('Cerrar','closeModal()','secondary')+'</section></div>';
+ root.inert=true;
+ modal.querySelector('.credits-close').focus();
+}
+modal.addEventListener('keydown',e=>{
+ if(!modal.querySelector('.credits-dialog'))return;
+ if(e.key==='Escape'){e.preventDefault();closeModal();return}
+ if(e.key==='Tab'){
+  const controls=[...modal.querySelectorAll('button,a[href]')],first=controls[0],last=controls.at(-1);
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+ }
+});
 function confirmBox(title,body,action){modal.innerHTML='<div class="overlay"><div class="dialog"><h2>'+esc(title)+'</h2><p>'+esc(body)+'</p><div class="stack">'+btn('Confirmar','closeModal();'+action)+btn('Cancelar','closeModal()','secondary')+'</div></div></div>'}
 function leave(){confirmBox(snapshot?.mode==='solo'?'¿Abandonar la selección?':snapshot?.me.host?'¿Cerrar la sala?':'¿Abandonar votación?',snapshot?.mode==='solo'?'Tus preferencias y votos dejarán de contar.':snapshot?.me.host?'La sala terminará para todas las personas.':'Tus respuestas y votos dejarán de contar.',"act('leave')")}
 function go(p){page=p;error='';render(true)}
@@ -516,7 +533,7 @@ function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'h
  case 'gone':html=head(s?.mode==='solo'?'Tu selección ya no está disponible':'La sala ya no está disponible',s?.mode==='solo'?'La sesión terminó o expiró.':error||'El anfitrión cerró la sala o expiró.')+foot(btn('Volver al inicio','home()'));break;
  default:html=head('Conectando…','Estamos recuperando tu sesión.')+foot(btn('Volver al inicio','home()','secondary'));break;
  }
- document.querySelector('#screen').innerHTML=errorHtml+html+'<div class="credits"><span class="logo-mark">TMDB</span> · <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">The Movie Database</a><br>This product uses the TMDB API but is not endorsed or certified by TMDB.</div>';
+ document.querySelector('#screen').innerHTML=errorHtml+html+(['home','join','final','gone'].includes(page)?'<footer class="credits"><button type="button" class="credits-link" onclick="showCredits()">Créditos</button></footer>':'');
  if(page==='pref'&&step===2)initYearReel();
  if(page==='vote')initSwipe();if(page==='matches')initMatchFan();if(page==='random'){initWheel();initCoin()}if(page==='picked'||page==='final')updateSynopsisMore();if(scroll)window.scrollTo(0,0);
 }

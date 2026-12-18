@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.9.7 — 2026-12-18
+
+Modal de créditos con autoría de Rodrigo Vilches como Product Designer, desarrollo con Codex y Antigravity y atribución oficial de TMDB.
+
 ## 1.9.6 — 2026-12-18
 
 Subtítulo de inicio: Encuentra en segundos una película para ver.

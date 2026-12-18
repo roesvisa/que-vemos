@@ -368,3 +368,22 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 .coin-shadow {z-index:1}
 .coin-flight {z-index:2}
 @media(prefers-reduced-motion:reduce){.coin-backdrop,.coin-backdrops{transition:none}}
+
+/* Dedicated credits: no repeated legal text in the voting flow. */
+.credits-link {display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:6px 14px;background:none;color:var(--muted);font-size:12px;text-decoration:underline;text-underline-offset:3px}
+.credits-dialog {display:grid;gap:20px;max-height:calc(100dvh - 24px)}
+.credits-heading {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.credits-heading h2 {margin:0;font-size:25px}
+.credits-close {display:grid;place-items:center;flex:none}
+.credits-close svg {width:18px;height:18px}
+.credits-creator .logo {margin-bottom:20px}
+.credits-creator h3 {font:800 22px/1.15 var(--display);margin:0 0 4px;letter-spacing:-.5px}
+.credits-creator .creator-role {color:var(--accent);font-size:13px;font-weight:700;margin-bottom:14px}
+.credits-creator p,.credits-source p {font-size:14px;line-height:1.5;margin:0 0 12px}
+.credits-creator p:last-child,.credits-source p:last-child {margin-bottom:0}
+.credits-source {border-top:1px solid var(--line);padding-top:16px}
+.credits-source a {display:inline-block;margin-bottom:10px}
+.credits-source img {display:block;width:80px;height:auto;object-fit:contain}
+.credits-source .tmdb-notice {font-size:12px;color:var(--muted)}
+.page-home .credits {margin-top:8px}
+@media(min-width:700px){.overlay:has(.credits-dialog){align-items:center}.credits-dialog{border-radius:26px}}
