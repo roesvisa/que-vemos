@@ -1,6 +1,6 @@
 # ¿Qué vemos?
 
-**v1.1.0** · Aplicación web para elegir una película en pareja o en grupo.
+**v1.2.0** · Aplicación web para elegir una película en pareja o en grupo.
 
 **Menos decidir, más ver.**
 

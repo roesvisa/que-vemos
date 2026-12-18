@@ -5,5 +5,5 @@ if (endpoint && !/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(endpoint)) {
 }
 if (!endpoint) throw new Error('Configura PUBLIC_SUPABASE_URL antes de compilar.');
 await mkdir('dist', { recursive: true });
-for (const file of ['index.html', 'app.js']) await cp('public/' + file, 'dist/' + file);
+for (const file of ['index.html', 'app.js', 'styles.css']) await cp('public/' + file, 'dist/' + file);
 await writeFile('dist/config.js', 'window.EN_COMUN_SUPABASE_URL = ' + JSON.stringify(endpoint) + ';\n');

@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.2.0 — 2026-12-18
+
+Identidad Nocturno Eléctrico: design tokens, Bricolage Grotesque e Inter, afiches en abanico, tarjetas con SVG y dock de selección, carta de voto a sangre y sinopsis expandible. Las reglas de salas y el backend se mantienen.
+
 ## 1.1.0 — 2026-12-18
 
 Nueva identidad: ¿Qué vemos? (antes En común). Nombre, eslogan, metadatos y documentación actualizados. Se mantienen los identificadores internos y la lógica de salas por compatibilidad.
