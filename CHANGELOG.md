@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.7.0 — 2026-12-18
+
+Tres géneros positivos y tres negativos; gesto sutil en la cinta de años; giro multidireccional, 7 segundos de velocidad alta, 4,67 de frenado y 3 de celebración.
+
 ## 1.6.0 — 2026-12-18
 
 Diez recomendaciones por ronda, ruleta de siete segundos con frenado final de un tercio del giro y celebración de la opción ganadora. Ficha compacta con sinopsis expandible y botón para repetir el sorteo.

@@ -38,13 +38,13 @@ const genreShapes={
   'Western':'<path d="m12 3 2.5 5.5 6 .5-4.5 4 1.5 6-5.5-3-5.5 3 1.5-6L3.5 9l6-.5z"/>',
   'Familia':'<circle cx="8" cy="7" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M2 20v-2a6 6 0 0 1 12 0v2M15 15a5 5 0 0 1 7 5"/>'
 };
-function genreGrid(list,items=genres,max=4) {
+function genreGrid(list,items=genres,max=3) {
   return '<div class="genre-grid">'+items.map(g=>{
     const selected=list.includes(g);
     return '<button type="button" class="genre-card '+(selected?'active':'')+'" aria-pressed="'+selected+'" onclick="toggle('+esc(JSON.stringify(g))+')" '+(list.length>=max&&!selected?'disabled':'')+'><span class="genre-icon">'+lineIcon(genreShapes[g])+'</span><span>'+esc(g)+'</span>'+(selected?'<span class="genre-check">'+checkIcon+'</span>':'')+'</button>';
   }).join('')+'</div>';
 }
-function genreDock(list,max=4) {
+function genreDock(list,max=3) {
   return '<div class="genre-dock"><div class="genre-dock-row"><div><div class="genre-slots" aria-hidden="true">'+Array.from({length:max},(_,i)=>'<i class="'+(i<list.length?'on':'')+'"></i>').join('')+'</div><div class="tiny" aria-live="polite">'+list.length+' de '+max+' seleccionados</div></div>'+btn('LISTO','next()','primary',list.length!==max)+'</div></div>';
 }
 const heroMovies=[
@@ -80,9 +80,9 @@ async function poll(){if(busy||voteAnimating||voteDragging||polling||(!snapshot&
 function create(){if(busy||!watchMode||(watchMode==='group'&&!formName.trim()))return;roomId=roomId||crypto.randomUUID();token=token||makeToken();act('create',{name:watchMode==='solo'?'Tú':formName.trim(),duration,mode:watchMode})}
 function join(){if(!formName.trim())return;token=token||makeToken();act('join',{name:formName})}
 function edit(){step=0;go('pref')}
-function toggle(g){const arr=step===0?draft.want:draft.avoid,limit=step===0?4:3;if(arr.includes(g))arr.splice(arr.indexOf(g),1);else if(arr.length<limit)arr.push(g);if(step===0)draft.avoid=draft.avoid.filter(x=>!draft.want.includes(x));render(false)}
-function next(){if(busy||step>=2||(step===0&&draft.want.length!==4)||(step===1&&draft.avoid.length!==3))return;step++;render(true)}
-function finishPreferences(){if(busy||step!==2)return;if(draft.want.length!==4){step=0;render(true);return}if(draft.avoid.length!==3){step=1;render(true);return}if(draft.year===null)return;act('confirm',{prefs:draft})}
+function toggle(g){const arr=step===0?draft.want:draft.avoid,limit=3;if(arr.includes(g))arr.splice(arr.indexOf(g),1);else if(arr.length<limit)arr.push(g);if(step===0)draft.avoid=draft.avoid.filter(x=>!draft.want.includes(x));render(false)}
+function next(){if(busy||step>=2||(step===0&&draft.want.length!==3)||(step===1&&draft.avoid.length!==3))return;step++;render(true)}
+function finishPreferences(){if(busy||step!==2)return;if(draft.want.length!==3){step=0;render(true);return}if(draft.avoid.length!==3){step=1;render(true);return}if(draft.year===null)return;act('confirm',{prefs:draft})}
 const reelYears=[1940,1950,1960,1970,1980,1990,2000,2010,2020,0];
 const swipeHintIcon=lineIcon('<path d="M7 5H3m0 0 2-2M3 5l2 2M17 5h4m0 0-2-2m2 2-2 2M9 13V7a1.5 1.5 0 0 1 3 0v5l1-1a1.5 1.5 0 0 1 2 1l.7-.3a1.5 1.5 0 0 1 2 1.5l.4 3a4 4 0 0 1-4 4.8h-2a4 4 0 0 1-3.2-1.6l-3.4-4.6a1.5 1.5 0 0 1 2.2-2z"/>');
 function yearPicker(){
@@ -101,6 +101,13 @@ function initYearReel(){
  center(items.find(el=>Number(el.dataset.year)===draft.year)||items.at(-1),false);
  if(busy){items.forEach(item=>item.disabled=true);reel.style.overflowX='hidden';return}
  reel.addEventListener('scroll',()=>select(nearest()),{passive:true});
+ // Move the frames and perforations together, without changing the selected year.
+ if(!reduce){
+  reel.style.setProperty('--reel-cue-direction',draft.year===1940?'-1':'1');
+  reel.classList.add('year-cue');
+  const stopCue=()=>reel.classList.remove('year-cue');
+  for(const event of ['pointerdown','touchstart','wheel','keydown','click'])reel.addEventListener(event,stopCue,{passive:true,once:true});
+ }
  reel.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;held=true;dragged=false;suppressClick=false;startX=e.clientX;startScroll=reel.scrollLeft});
  reel.addEventListener('pointermove',e=>{if(!held)return;const delta=e.clientX-startX;if(!dragged&&Math.abs(delta)>5){dragged=true;reel.classList.add('dragging');reel.setPointerCapture(e.pointerId)}if(dragged){e.preventDefault();reel.scrollLeft=startScroll-delta}});
  function end(e){if(!held)return;held=false;if(dragged){const item=nearest();suppressClick=true;reel.classList.remove('dragging');if(reel.hasPointerCapture(e.pointerId))reel.releasePointerCapture(e.pointerId);center(item);setTimeout(()=>suppressClick=false,0)}dragged=false}
@@ -263,9 +270,18 @@ const mod360=a=>((a%360)+360)%360;
 let wheelAngle=0;
 function wheelTarget(start,index,count,direction=1){
  const angle=-index*360/count;
- return start+direction*(360*8+mod360(direction*(angle-start)));
+ return start+direction*(360*13+mod360(direction*(angle-start)));
 }
-function wheelEase(t){const u=Math.max(0,(t-2/3)*3);return t<=2/3?t*1.2:.8+.2*(2*u-u*u)}
+const WHEEL_FAST=7000,WHEEL_SLOW=14000/3,WHEEL_TOTAL=WHEEL_FAST+WHEEL_SLOW,WHEEL_PAUSE=3000;
+const WHEEL_BRAKE=WHEEL_FAST/WHEEL_TOTAL;
+function wheelEase(t){const u=Math.max(0,(t-WHEEL_BRAKE)/(1-WHEEL_BRAKE));return t<=WHEEL_BRAKE?t*1.25:.75+.25*(2*u-u*u)}
+// Positive rotation is clockwise in screen coordinates.
+function wheelGestureDirection(rx,ry,dx,dy){
+ const cross=rx*dy-ry*dx, radial=Math.hypot(rx,ry), motion=Math.hypot(dx,dy);
+ if(radial>4&&Math.abs(cross)>radial*motion*.12)return Math.sign(cross);
+ if(Math.abs(dy)>=Math.abs(dx))return Math.sign(dy)*(rx<0?-1:1)||1;
+ return Math.sign(dx)*(ry>0?-1:1)||1;
+}
 function wheelMarkup(movies){
  const step=360/movies.length;
  const segments=movies.map((m,i)=>wheelColors[i%wheelColors.length]+' '+(i*step)+'deg '+((i+1)*step-.7)+'deg, #10172b '+((i+1)*step-.7)+'deg '+((i+1)*step)+'deg').join(',');
@@ -277,23 +293,30 @@ function initWheel(){
  const shell=document.querySelector('.wheel-shell'),disc=document.querySelector('.wheel-disc');
  if(!shell||!disc)return;
  wheelAngle=0;
- let pointer=null,startX,startY,startAngle,prior,travel,started;
- const angle=e=>{const r=shell.getBoundingClientRect();return Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)*180/Math.PI};
+ let pointer=null,startX,startY,startAngle,priorX,priorY,travel,pathLength,centerX,centerY,radius;
  function reset(){pointer=null;voteDragging=false;wheelAngle=startAngle;disc.style.transition='transform .25s ease-out';disc.style.transform='rotate('+wheelAngle+'deg)';shell.classList.remove('dragging')}
  shell.addEventListener('pointerdown',e=>{
   if(busy||voteAnimating||pointer!==null||(e.pointerType==='mouse'&&e.button!==0))return;
-  pointer=e.pointerId;startX=e.clientX;startY=e.clientY;prior=angle(e);startAngle=wheelAngle;travel=0;started=performance.now();voteDragging=true;revision++;
+  const rect=shell.getBoundingClientRect();centerX=rect.left+rect.width/2;centerY=rect.top+rect.height/2;radius=rect.width/2;
+  pointer=e.pointerId;startX=priorX=e.clientX;startY=priorY=e.clientY;startAngle=wheelAngle;travel=0;pathLength=0;voteDragging=true;revision++;
   disc.style.transition='none';shell.classList.add('dragging');shell.setPointerCapture(pointer);
  });
- shell.addEventListener('pointermove',e=>{
-  if(e.pointerId!==pointer)return;
-  const next=angle(e),delta=mod360(next-prior+180)-180;travel+=delta;prior=next;wheelAngle=startAngle+travel;disc.style.transform='rotate('+wheelAngle+'deg)';
- });
+ function track(e){
+  const dx=e.clientX-priorX,dy=e.clientY-priorY,distance=Math.hypot(dx,dy);
+  if(!distance)return;
+  const rx=priorX-centerX,ry=priorY-centerY,r=Math.hypot(rx,ry);
+  const cross=rx*dy-ry*dx;
+  const direction=r>radius*.16&&Math.abs(cross)>r*distance*.12?Math.sign(cross):wheelGestureDirection(startX-centerX,startY-centerY,dx,dy);
+  travel+=direction*distance/Math.max(radius*.65,r)*180/Math.PI;pathLength+=distance;
+  priorX=e.clientX;priorY=e.clientY;wheelAngle=startAngle+travel;disc.style.transform='rotate('+wheelAngle+'deg)';
+ }
+ shell.addEventListener('pointermove',e=>{if(e.pointerId===pointer)track(e)});
  shell.addEventListener('pointerup',e=>{
   if(e.pointerId!==pointer)return;
-  const dx=e.clientX-startX,dy=e.clientY-startY,dist=Math.hypot(dx,dy),elapsed=Math.max(1,performance.now()-started);
+  track(e);
+  const dx=e.clientX-startX,dy=e.clientY-startY,dist=Math.hypot(dx,dy);
   pointer=null;voteDragging=false;shell.classList.remove('dragging');
-  if((Math.abs(travel)>34&&dist>28)||(dist>65&&dist/elapsed>.18))spinWheel(Math.sign(travel)||Math.sign(dx)||1);
+  if(dist>=32||(pathLength>=45&&Math.abs(travel)>=20))spinWheel(Math.abs(travel)>8?Math.sign(travel):wheelGestureDirection(startX-centerX,startY-centerY,dx,dy));
   else reset();
  });
  shell.addEventListener('pointercancel',e=>{if(e.pointerId===pointer)reset()});
@@ -311,9 +334,9 @@ async function spinWheel(direction=1){
   if(index<0)throw Error('No pudimos mostrar el resultado del sorteo.');
   const start=wheelAngle,target=wheelTarget(start,index,old.matches.length,direction),reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   await new Promise(resolve=>{
-   const begin=performance.now(),duration=reduced?250:7000;
+   const begin=performance.now(),duration=reduced?250:WHEEL_TOTAL;
    function frame(now){
-    const t=Math.min(1,(now-begin)/duration),zoom=Math.max(0,(t-2/3)*3),ease=wheelEase(t);
+    const t=Math.min(1,(now-begin)/duration),zoom=Math.max(0,(t-WHEEL_BRAKE)/(1-WHEEL_BRAKE)),ease=wheelEase(t);
     wheelAngle=start+(target-start)*ease;disc.style.transform='rotate('+wheelAngle+'deg)';scale.style.transform='scale('+(reduced?1:1+.105*zoom*zoom*(3-2*zoom))+')';
     if(t<1)requestAnimationFrame(frame);else resolve();
    }
@@ -324,7 +347,7 @@ async function spinWheel(direction=1){
   disc.style.setProperty('--winner-gleam','conic-gradient(from '+(index*step-step/2)+'deg, rgba(255,255,255,.72) 0deg 1.5deg, rgba(255,255,255,.24) 1.5deg '+(step-1.5)+'deg, rgba(255,255,255,.72) '+(step-1.5)+'deg '+step+'deg, transparent '+step+'deg 360deg)');
   disc.querySelectorAll('.wheel-sector')[index]?.classList.add('winning-sector');
   shell.classList.remove('spinning');shell.classList.add('landed');status.textContent='Resultado: '+result.chosen.title;
-  await new Promise(resolve=>setTimeout(resolve,reduced?150:1650));
+  await new Promise(resolve=>setTimeout(resolve,reduced?150:WHEEL_PAUSE));
   snapshot=result;refreshPage(old);page='picked';
  }catch(e){error=e.message;if([403,404].includes(e.status)){closed=true;page='gone'}}
  finally{voteAnimating=false;render(true)}
@@ -341,7 +364,7 @@ function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'h
  case 'setup':{const solo=watchMode==='solo';html='<h1 class="setup-heading">'+(solo?'¿Cuánto tiempo tienes para ver la película?':'¿Cuánto tiempo tienen para ver la película?')+'</h1><div class="stack">'+Object.entries(durations).map(([k,v])=>'<button class="option '+(duration===k?'active':'')+'" aria-pressed="'+(duration===k)+'" '+(busy?'disabled':'')+' onclick="duration=\''+k+'\';render(false)">'+v+'<span>'+(duration===k?'✓':'○')+'</span></button>').join('')+'</div>'+foot('<button id="nameBtn" class="primary" '+((!solo&&!formName.trim())||busy?'disabled':'')+' onclick="create()">'+(solo?'Continuar':'Crear sala')+'</button>');break}
  case 'join':html=head('Únete a la sala','Ingresa tu nombre para comenzar.')+'<label class="field">Tu nombre<input id="name" maxlength="24" placeholder="Ej. Rodrigo" value="'+esc(formName)+'" oninput="formName=this.value;document.querySelector(\'#nameBtn\').disabled=!this.value.trim()"></label>'+foot('<button id="nameBtn" class="primary" '+(!formName.trim()||busy?'disabled':'')+' onclick="join()">Unirme a la sala</button>');break;
  case 'lobby':if(s.mode==='solo'){html=head(s.me.confirmed?'Tus preferencias están listas':'Elige tus preferencias','')+foot(btn(s.me.confirmed?'Buscar películas':'Elegir mis preferencias',s.me.confirmed?'advance()':'edit()'));break}{const canAdvance=s.me.host&&s.me.confirmed&&s.people.filter(p=>p.confirmed).length>=2;const allReady=s.people.every(p=>p.confirmed);const showInvite=s.me.host&&s.round===0;html=(showInvite?invitationBlock():'')+'<section class="box lobby-details"><div class="row lobby-duration"><b>Duración:</b><span>'+esc(durations[s.duration])+'</span></div><div class="divider"></div><div class="row lobby-participants"><h2>Participantes:</h2><span class="tag">'+s.people.length+'/6</span></div>'+listPeople()+'</section>'+foot((!s.me.confirmed?btn('Elegir mis preferencias','edit()','primary'):'')+(canAdvance?btn(allReady?(busy?'Buscando películas…':'¡Veamos las películas!'):'Continuar con quienes terminaron','advance()',allReady?'primary':'secondary outline'):'')+(!s.me.host&&s.me.confirmed?'<p class="hint" role="status">'+(allReady?'¡Todo listo! Esperando que el anfitrión inicie la votación.':'Esperando que los demás terminen sus preferencias.')+'</p>':''));break}
- case 'pref':{const tt=['¿Qué te gustaría ver?','¿Qué no te gustaría ver?','¿Desde qué año?'],dd=['Elige cuatro géneros.','Elige tres géneros que no quieres ver.','Elige el año mínimo de estreno.'];html='<div class="progress">'+[0,1,2].map(i=>'<i class="'+(i<=step?'on':'')+'"></i>').join('')+'</div>'+head(tt[step],dd[step],(step+1)+' de 3');if(step===0){html+=genreGrid(draft.want,genres,4)+genreDock(draft.want,4)}else if(step===1){const avoidChoices=genres.filter(g=>!draft.want.includes(g));html+=genreGrid(draft.avoid,avoidChoices,3)+genreDock(draft.avoid,3)}else{html+=yearPicker()+foot('<p class="hint final-preferences-hint">Después no podrás cambiar tus respuestas.</p>'+btn(busy?(s.mode==='solo'?'Buscando películas…':'Confirmando…'):'Finalizar preferencias','finishPreferences()','primary',draft.year===null))}break}
+ case 'pref':{const tt=['¿Qué te gustaría ver?','¿Qué no te gustaría ver?','¿Desde qué año?'],dd=['Elige tres géneros.','Elige tres géneros que no quieres ver.','Elige el año mínimo de estreno.'];html='<div class="progress">'+[0,1,2].map(i=>'<i class="'+(i<=step?'on':'')+'"></i>').join('')+'</div>'+head(tt[step],dd[step],(step+1)+' de 3');if(step===0){html+=genreGrid(draft.want,genres,3)+genreDock(draft.want,3)}else if(step===1){const avoidChoices=genres.filter(g=>!draft.want.includes(g));html+=genreGrid(draft.avoid,avoidChoices,3)+genreDock(draft.avoid,3)}else{html+=yearPicker()+foot('<p class="hint final-preferences-hint">Después no podrás cambiar tus respuestas.</p>'+btn(busy?(s.mode==='solo'?'Buscando películas…':'Confirmando…'):'Finalizar preferencias','finishPreferences()','primary',draft.year===null))}break}
  case 'vote':{const pending=s.movies.filter(x=>!Object.hasOwn(s.me.votes,String(x.id))),m=pending[0];if(!m){page='voteWait';render();return}const n=Object.keys(s.me.votes).length;html='<div class="row vote-heading"><span class="eyebrow" style="margin:0">'+(s.mode==='solo'?'Elige tus favoritas':'Vota en privado')+'</span><span class="tiny">'+(n+1)+' de '+s.movies.length+'</span></div><div class="progress vote-progress">'+s.movies.map((_,i)=>'<i class="'+(i<=n?'on':'')+'"></i>').join('')+'</div><div class="movie-deck">'+(pending[1]?movieCard(pending[1],false):'')+movieCard(m)+'</div><div class="vote"><button class="no" aria-label="Paso, no me interesa" '+(busy?'disabled':'')+' onclick="vote(false)">PASO '+crossIcon+'</button><button class="yes" aria-label="Me interesa" '+(busy?'disabled':'')+' onclick="vote(true)">ME INTERESA '+heartIcon+'</button></div>';break}
  case 'voteWait':html=head('¡Listo!','Esperamos los votos de los demás participantes.')+'<div class="box">'+listPeople(true)+'</div>';break;
  case 'matches':html=head(s.mode==='solo'?(s.matches.length?'Tus favoritas':'No elegiste películas'):(s.matches.length?'¡Coincidieron!':'No hubo coincidencias'),s.mode==='solo'?(s.matches.length?s.matches.length+' '+(s.matches.length===1?'película que quieres ver.':'películas que quieres ver.'):'Puedes buscar otras películas.'):(s.matches.length?s.matches.length+' '+(s.matches.length===1?'película que todos quieren ver.':'películas que todos quieren ver.'):'Ninguna película recibió un sí de todo el grupo.'))+(s.matches.length?matchCarousel():'<div class="empty">♡</div>')+foot((s.me.host?(s.matches.length>1?btn('Elegir al azar','go("random")'):s.matches.length===1?btn('Elegir esta película','tapMatch(0)'):'')+btn('Ver otras opciones',"act('again')",s.matches.length?'secondary':'primary')+btn('Reiniciar con otras categorías',"act('new_preferences')",'ghost'):'<p class="hint">El anfitrión puede elegir o iniciar otra ronda.</p>'));break;

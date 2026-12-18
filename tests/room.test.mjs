@@ -13,10 +13,10 @@ globalThis.fetch=async (url,req)=>{
 };
 const room=crypto.randomUUID(),host='a'.repeat(64),guest='b'.repeat(64),pending='c'.repeat(64);
 async function req(action,token,payload={},status=200){const r=await handler(new Request('https://api.example',{method:'POST',body:JSON.stringify({action,token,room,...payload})}));const body=await r.json();assert.equal(r.status,status,JSON.stringify(body));return body}
-const prefs={want:['Acción','Aventura','Comedia','Romance'],avoid:['Terror','Documental','Bélica'],year:1980};
+const prefs={want:['Acción','Aventura','Comedia'],avoid:['Terror','Documental','Bélica'],year:1980};
 await req('create',host,{name:'Rodrigo',duration:'120'});await req('join',guest,{name:'Mariel'});await req('join',pending,{name:'Pendiente'});
-await req('confirm',host,{prefs});await req('confirm',host,{prefs},409);
-await req('confirm',guest,{prefs:{...prefs,want:['Comedia','Romance','Fantasía','Aventura'],avoid:['Terror','Crimen','Ciencia ficción']}});
+await req('confirm',host,{prefs:{...prefs,want:[...prefs.want,'Romance']}},400);await req('confirm',host,{prefs:{...prefs,want:prefs.want.slice(0,2)}},400);await req('confirm',host,{prefs});await req('confirm',host,{prefs},409);
+await req('confirm',guest,{prefs:{...prefs,want:['Comedia','Romance','Fantasía'],avoid:['Terror','Crimen','Ciencia ficción']}});
 await req('advance',guest,{},403);let s=await req('advance',host);assert.equal(s.people.length,2);assert.ok(s.movies.length>2&&s.movies.length<=10);assert.equal(s.source,'demo');
 await req('state',pending,{},403);await req('join','d'.repeat(64),{name:'Otro'},409);assert.ok(!JSON.stringify(s).includes('key'));
 const movies=s.movies;for(const movie of movies)await req('vote',host,{movie:movie.id,yes:true});s=await req('state',guest);assert.deepEqual(s.me.votes,{});assert.deepEqual(s.matches,[]);
@@ -48,9 +48,9 @@ await req('close',host,{room:groupRoom});
 console.log('PASS: modo individual, privacidad de sesión, recomendaciones, selección y mínimo grupal.');
 
 // Mock live-catalog discovery: verify date format, strict exclusions, ranking, and round size.
-const classPrefs={want:['Acción','Aventura','Comedia','Romance'],avoid:['Terror','Documental','Bélica'],year:1980};
+const classPrefs={want:['Acción','Aventura','Comedia'],avoid:['Terror','Documental','Bélica'],year:1980};
 const selection={people:[{prefs:classPrefs}],duration:'120',seen:[]};
-const genreGroups=[[28],[28,12],[28,12,35],[28,12,35,10749],[35,10749],[28,12,35],[28,12,35,10749],[28,27],[28,12,35],[28,12,35,10749],[12,35,10749],[28,12,10749]];
+const genreGroups=[[28],[28,12],[28,12,35],[28,12,35,10749],[35,10749],[28,12,35],[28,12,35,10749],[28,27],[28,12,35],[28,12,35,10749],[12,35,10749],[28,12,10749],[28,12,35],[28,12,35]];
 const genreMap={28:'Acción',12:'Aventura',35:'Comedia',10749:'Romance',27:'Terror'};
 const originalFetch=globalThis.fetch;
 globalThis.fetch=async url=>{

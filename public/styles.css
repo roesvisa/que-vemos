@@ -193,9 +193,9 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 .wheel-hub {position:absolute;inset:42%;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 25%,#414f70,#141B2D 65%);border:2px solid #a2b1cf;box-shadow:0 2px 10px #090D16aa,0 0 0 3px #101729;color:var(--accent);font-size:clamp(18px,6vw,28px);pointer-events:none}
 .wheel-pointer {position:absolute;top:-5%;left:50%;width:12%;height:15%;transform:translateX(-50%);background:linear-gradient(135deg,#fff,#D4FF00 45%,#a3c200);clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 3px 3px #090D16);z-index:3;pointer-events:none}
 .spinning .wheel-bulb {animation:wheel-bulb .65s ease-in-out infinite alternate;animation-delay:var(--bulb-delay)}
- .landed .wheel-bulb {background:radial-gradient(circle,#fff 15%,#D4FF00 70%);box-shadow:0 0 9px #D4FF00,0 0 15px #D4FF00;animation:wheel-win-light .55s ease-in-out 3 alternate;animation-delay:calc(var(--bulb-delay) / 2)}
+ .landed .wheel-bulb {background:radial-gradient(circle,#fff 15%,#D4FF00 70%);box-shadow:0 0 9px #D4FF00,0 0 15px #D4FF00;animation:wheel-win-light .55s ease-in-out 5 alternate;animation-delay:calc(var(--bulb-delay) / 2)}
 .landed .wheel-disc::before {content:"";position:absolute;inset:0;z-index:2;border-radius:50%;background:var(--winner-mask);pointer-events:none}
-.landed .wheel-disc::after {background:var(--winner-gleam);z-index:3;animation:wheel-win-gleam .65s ease-in-out 2 alternate}
+.landed .wheel-disc::after {background:var(--winner-gleam);z-index:3;animation:wheel-win-gleam .65s ease-in-out 4 alternate}
 .landed .winning-sector {z-index:4}
 .landed .wheel-hub {border-color:var(--accent);box-shadow:0 0 22px var(--accent),0 0 0 3px #101729}
 .landed .wheel-pointer {background:#fff}
@@ -330,3 +330,9 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 .page-picked .credits,.page-final .credits {flex:none;margin-top:10px}
 @media(min-width:700px){#app.page-picked,#app.page-final {height:calc(100dvh - 44px);min-height:0}}
 @media(max-height:710px){.chosen-movie .result-poster{height:min(26dvh,170px)}.chosen-synopsis{-webkit-line-clamp:2}.page-picked .actions,.page-final .actions{gap:5px;padding-top:6px}.page-picked .actions button,.page-final .actions button{min-height:45px;padding:10px}.page-picked .credits,.page-final .credits{margin-top:6px}}
+
+
+/* A subtle nudge shows the adjacent frame without modifying the year value. */
+.year-film.year-cue .year-frame,.year-film.year-cue::before,.year-film.year-cue::after {animation:year-reel-cue 1.8s ease-in-out 3;animation-delay:.35s}
+@keyframes year-reel-cue {0%,100%{transform:translateX(0)}35%{transform:translateX(calc(var(--reel-cue-direction,1)*18px))}66%{transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){.year-film.year-cue .year-frame,.year-film.year-cue::before,.year-film.year-cue::after{animation:none}}
