@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.10.0 — 2026-12-18
+
+Nuevo logotipo SVG y favicon; afiches optimizados según contexto, prioridad de carga, precarga acotada y reducción de renderizados durante votación.
+
 ## 1.9.8 — 2026-12-18
 
 Créditos: texto de origen personalizado por el creador.

@@ -9,7 +9,32 @@ const storeKey=()=> 'en-comun:'+roomId;
 const btn=(label,action,cls='primary',disabled=false)=>'<button class="'+cls+'" '+(disabled||busy?'disabled':'')+' onclick="'+esc(action)+'">'+label+'</button>';
 const foot=html=>'<div class="actions">'+html+'</div>';
 const head=(title,desc,eyebrow='')=>(eyebrow?'<div class="eyebrow">'+esc(eyebrow)+'</div>':'')+'<h1>'+esc(title)+'</h1>'+(desc?'<p>'+esc(desc)+'</p>':'');
-const poster=(m,cls='')=>'<div class="poster '+cls+'"><div class="fallback">'+esc(m.title)+'</div>'+(m.image?'<img draggable="false" alt="'+esc(m.title)+'" src="'+esc(m.image)+'" onerror="this.remove()">':'')+'</div>';
+// TMDB's own CDN provides correctly resized variants; leave other image sources alone.
+const tmdbImage=(url,size)=>url?.replace(/(https:\/\/image\.tmdb\.org\/t\/p\/)(?:w\d+|original)\//,'$1'+size+'/')||'';
+const smallConnection=()=>!!navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType);
+const voteImageSize=()=>smallConnection()?'w342':'w500';
+const thumbnailSize=()=>smallConnection()?'w185':'w342';
+const movieImage=(m,kind='thumb')=>tmdbImage(m?.image,kind==='vote'?voteImageSize():thumbnailSize());
+const poster=(m,cls='',kind='thumb',priority='auto')=>{
+ const url=kind==='hero'?m.image:movieImage(m,kind);
+ return '<div class="poster '+cls+'"><div class="fallback">'+esc(m.title)+'</div>'+(url?'<img draggable="false" alt="'+esc(m.title)+'" src="'+esc(url)+'" width="342" height="513" decoding="async" fetchpriority="'+priority+'" onerror="this.remove()">':'')+'</div>';
+};
+// Retain only a few decoded images, and never speculative-load on a constrained connection.
+const warmedPosters=new Map();
+function warmPoster(m,kind='thumb'){
+ const url=movieImage(m,kind);if(!url||smallConnection()||warmedPosters.has(url))return;
+ const img=new Image();img.decoding='async';img.fetchPriority='low';img.onload=()=>{img.decode?.().catch(()=>{})};img.onerror=()=>warmedPosters.delete(url);
+ warmedPosters.set(url,img);img.src=url;
+ while(warmedPosters.size>4)warmedPosters.delete(warmedPosters.keys().next().value);
+}
+let imageWarmTimer;
+function scheduleVotePreload(){
+ clearTimeout(imageWarmTimer);
+ if(page!=='vote'||!snapshot||smallConnection())return;
+ const pending=snapshot.movies.filter(m=>!Object.hasOwn(snapshot.me.votes,String(m.id)));
+ const upcoming=pending[2];if(!upcoming)return;
+ imageWarmTimer=setTimeout(()=>{if(page==='vote'&&snapshot?.movies.some(m=>m.id===upcoming.id))warmPoster(upcoming,'vote')},350);
+}
 // Presentational helpers only: existing room, preference and voting actions remain unchanged.
 const lineIcon=(body)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
 const checkIcon=lineIcon('<path d="M5 12l4 4L19 6"/>');
@@ -17,7 +42,7 @@ const crossIcon=lineIcon('<path d="m6 6 12 12M18 6 6 18"/>');
 const heartIcon=lineIcon('<path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z"/>');
 const soloIcon=lineIcon('<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>');
 const groupIcon=lineIcon('<circle cx="8" cy="8" r="3.5"/><path d="M1.5 21v-2a6.5 6.5 0 0 1 13 0v2M16 4.5a3.5 3.5 0 0 1 0 7M17 15a6.5 6.5 0 0 1 5.5 6"/>');
-const playIcon=lineIcon('<path d="m9 5 10 7-10 7Z" fill="currentColor" stroke="none"/>');
+const brandIcon='<img class="brand-mark" src="logo.svg" width="484" height="391" alt="">';
 const genreShapes={
   'Acción':'<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>',
   'Aventura':'<circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6z"/>',
@@ -49,11 +74,11 @@ function genreDock(list,max=3) {
 }
 const heroMovies=[
  {title:'Paddington 2',image:'https://image.tmdb.org/t/p/w185/1OJ9vkD5xPt3skC6KguyXAgagRZ.jpg'},
- {title:'La La Land',image:'https://image.tmdb.org/t/p/w342/uDO8zWDhfWwoFdKS4fzkUJt0Rf0.jpg'},
+ {title:'La La Land',image:'https://image.tmdb.org/t/p/w185/uDO8zWDhfWwoFdKS4fzkUJt0Rf0.jpg'},
  {title:'Spider-Man: Un nuevo universo',image:'https://image.tmdb.org/t/p/w342/xRMZikjAHNFebD1FLRqgDZeGV4a.jpg'},
- {title:'Mad Max: Furia en la carretera',image:'https://image.tmdb.org/t/p/w500/fnY0VRsb31A5RLVCBjuR6EFUlo2.jpg'},
+ {title:'Mad Max: Furia en la carretera',image:'https://image.tmdb.org/t/p/w342/fnY0VRsb31A5RLVCBjuR6EFUlo2.jpg'},
  {title:'Shrek',image:'https://image.tmdb.org/t/p/w342/jTQONM7jt1yv2lL972TtmWO0UIZ.jpg'},
- {title:'Jumanji: En la selva',image:'https://image.tmdb.org/t/p/w342/pSgXKPU5h6U89ipF7HBYajvYt7j.jpg'},
+ {title:'Jumanji: En la selva',image:'https://image.tmdb.org/t/p/w185/pSgXKPU5h6U89ipF7HBYajvYt7j.jpg'},
  {title:'Indiana Jones y los cazadores del arca perdida',image:'https://image.tmdb.org/t/p/w185/ceG9VzoRAVGwivFU403Wc3AHRys.jpg'}
 ];
 function showSynopsis() {
@@ -68,7 +93,7 @@ function closeModal(){
  if(creditsOpen){root.inert=false;document.querySelector('.credits-link')?.focus({preventScroll:true})}
 }
 function showCredits(){
- modal.innerHTML='<div class="overlay" onclick="if(event.target===this)closeModal()"><section class="dialog credits-dialog" role="dialog" aria-modal="true" aria-labelledby="credits-title"><div class="credits-heading"><h2 id="credits-title">Créditos</h2><button type="button" class="icon credits-close" aria-label="Cerrar créditos" onclick="closeModal()">'+crossIcon+'</button></div><div class="credits-creator"><div class="logo"><i>'+playIcon+'</i> Qué vemos</div><h3>Rodrigo Vilches</h3><p class="creator-role">Creador y Product Designer</p><p>Una idea que nació de esas noches con mi esposa Mariel en las que cuesta decidir qué película ver. Diseñada para dedicar menos tiempo a elegir y más a disfrutar, a solas o en compañía.</p><p>Desarrollada con el apoyo de <strong>Codex</strong> y <strong>Antigravity</strong>.</p></div><div class="credits-source"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer"><img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB · The Movie Database" width="80" height="58"></a><p>Información y afiches de películas proporcionados por The Movie Database (TMDB).</p><p class="tmdb-notice" lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>'+btn('Cerrar','closeModal()','secondary')+'</section></div>';
+ modal.innerHTML='<div class="overlay" onclick="if(event.target===this)closeModal()"><section class="dialog credits-dialog" role="dialog" aria-modal="true" aria-labelledby="credits-title"><div class="credits-heading"><h2 id="credits-title">Créditos</h2><button type="button" class="icon credits-close" aria-label="Cerrar créditos" onclick="closeModal()">'+crossIcon+'</button></div><div class="credits-creator"><div class="logo"><i>'+brandIcon+'</i> Qué vemos</div><h3>Rodrigo Vilches</h3><p class="creator-role">Creador y Product Designer</p><p>Una idea que nació de esas noches con mi esposa Mariel en las que cuesta decidir qué película ver. Diseñada para dedicar menos tiempo a elegir y más a disfrutar, a solas o en compañía.</p><p>Desarrollada con el apoyo de <strong>Codex</strong> y <strong>Antigravity</strong>.</p></div><div class="credits-source"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer"><img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB · The Movie Database" width="80" height="58"></a><p>Información y afiches de películas proporcionados por The Movie Database (TMDB).</p><p class="tmdb-notice" lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>'+btn('Cerrar','closeModal()','secondary')+'</section></div>';
  root.inert=true;
  modal.querySelector('.credits-close').focus();
 }
@@ -97,7 +122,7 @@ async function act(action,data={}){
  catch(e){error=e.message;if((e.status===403||e.status===404)&&snapshot&&action!=='create'){closed=true;page='gone'}}
  finally{busy=false;render(true)}
 }
-async function poll(){if(busy||voteAnimating||voteDragging||polling||(!snapshot&&['create','setup','setupName'].includes(page))||!token||!roomId||closed)return;polling=true;const priorRevision=revision;try{const previous=snapshot,latest=await rpc('state');if(busy||voteAnimating||voteDragging||priorRevision!==revision)return;if(JSON.stringify(previous)!==JSON.stringify(latest)){snapshot=latest;refreshPage(previous);if(page!=='pref')render(false)}}catch(e){if(voteAnimating||voteDragging||priorRevision!==revision)return;if([403,404].includes(e.status)){closed=true;page='gone';error=e.message;render(true)}else if(!snapshot){error=e.message;render(false)}}finally{polling=false}}
+async function poll(){if(busy||voteAnimating||voteDragging||polling||(!snapshot&&['create','setup','setupName'].includes(page))||!token||!roomId||closed)return;polling=true;const priorRevision=revision;try{const previous=snapshot,latest=await rpc('state');if(busy||voteAnimating||voteDragging||priorRevision!==revision)return;if(JSON.stringify(previous)!==JSON.stringify(latest)){const before=page;snapshot=latest;refreshPage(previous);const sameVote=before==='vote'&&page==='vote'&&JSON.stringify(previous?.me.votes)===JSON.stringify(latest.me.votes)&&JSON.stringify(previous?.movies)===JSON.stringify(latest.movies);if(page!=='pref'&&!sameVote)render(false)}}catch(e){if(voteAnimating||voteDragging||priorRevision!==revision)return;if([403,404].includes(e.status)){closed=true;page='gone';error=e.message;render(true)}else if(!snapshot){error=e.message;render(false)}}finally{polling=false}}
 function create(){if(busy||!Object.hasOwn(durations,duration)||!watchMode||(watchMode==='group'&&!formName.trim()))return;roomId=roomId||crypto.randomUUID();token=token||makeToken();act('create',{name:watchMode==='solo'?'Tú':formName.trim(),duration,mode:watchMode})}
 function join(){if(!formName.trim())return;token=token||makeToken();act('join',{name:formName})}
 function edit(){step=0;go('pref')}
@@ -172,7 +197,7 @@ function fanPose(i,n,phase){
 }
 function matchCarousel(){
  const movies=snapshot.matches,n=movies.length;matchIndex=Math.min(matchIndex,n-1);
- return '<section class="match-carousel" aria-label="Películas favoritas"><div class="match-fan" id="match-fan" role="group" tabindex="0" aria-label="Carrusel de películas. Desliza o usa las flechas del teclado para recorrer las opciones.">'+movies.map((m,i)=>'<button type="button" data-index="'+i+'" class="match-poster" aria-label="'+esc(m.title)+'" onclick="tapMatch('+i+')" '+(busy?'disabled':'')+'>'+poster(m)+'</button>').join('')+'</div><div class="match-caption" aria-live="polite"><h2 id="match-title"></h2><p id="match-meta"></p></div></section>';
+ return '<section class="match-carousel" aria-label="Películas favoritas"><div class="match-fan" id="match-fan" role="group" tabindex="0" aria-label="Carrusel de películas. Desliza o usa las flechas del teclado para recorrer las opciones.">'+movies.map((m,i)=>'<button type="button" data-index="'+i+'" class="match-poster" aria-label="'+esc(m.title)+'" onclick="tapMatch('+i+')" '+(busy?'disabled':'')+'>'+poster(m,'','thumb',i===matchIndex?'high':Math.abs(i-matchIndex)>1?'low':'auto')+'</button>').join('')+'</div><div class="match-caption" aria-live="polite"><h2 id="match-title"></h2><p id="match-meta"></p></div></section>';
 }
 function paintMatchOrbit(fan,phase){
  const cards=fan.querySelectorAll('.match-poster'),n=cards.length;
@@ -251,7 +276,7 @@ function initMatchFan(){
 }
 // The next card stays mounted while the current card exits and the vote is saved.
 function movieCard(m,front=true){
- return '<div '+(front?'id="movie"':'id="next-movie" aria-hidden="true" inert')+' class="movie-card '+(front?'movie-front':'movie-next')+'">'+(front?'<div class="swipe-stamp stamp-yes" aria-hidden="true">¡ME INTERESA!</div><div class="swipe-stamp stamp-no" aria-hidden="true">PASO</div>':'')+poster(m)+'<div class="movie-info"><h2>'+esc(m.title)+'</h2><div class="meta">'+m.year+' · '+(m.minutes?m.minutes+' min':'Duración desconocida')+'</div><div class="pills">'+m.genres.map(g=>'<span class="pill">'+esc(g)+'</span>').join('')+'</div><p>'+esc(m.synopsis)+'</p>'+(m.synopsis?(front?'<button class="read-more" onclick="showSynopsis()">Seguir leyendo</button>':'<span class="read-more">Seguir leyendo</span>'):'')+'</div></div>';
+ return '<div '+(front?'id="movie"':'id="next-movie" aria-hidden="true" inert')+' class="movie-card '+(front?'movie-front':'movie-next')+'">'+(front?'<div class="swipe-stamp stamp-yes" aria-hidden="true">¡ME INTERESA!</div><div class="swipe-stamp stamp-no" aria-hidden="true">PASO</div>':'')+poster(m,'','vote',front?'high':'auto')+'<div class="movie-info"><h2>'+esc(m.title)+'</h2><div class="meta">'+m.year+' · '+(m.minutes?m.minutes+' min':'Duración desconocida')+'</div><div class="pills">'+m.genres.map(g=>'<span class="pill">'+esc(g)+'</span>').join('')+'</div><p>'+esc(m.synopsis)+'</p>'+(m.synopsis?(front?'<button class="read-more" onclick="showSynopsis()">Seguir leyendo</button>':'<span class="read-more">Seguir leyendo</span>'):'')+'</div></div>';
 }
 function swipeVisual(card,dx){
  const progress=Math.min(1,Math.abs(dx)/Math.max(card.clientWidth*.7,1));
@@ -329,7 +354,7 @@ function wheelMarkup(movies){
  const path='M '+(cx-ox)+' '+oy+' A '+outer+' '+outer+' 0 0 1 '+(cx+ox)+' '+oy+' L '+(cx+ix)+' '+iy+' A '+inner+' '+inner+' 0 0 0 '+(cx-ix)+' '+iy+' Z';
  const imageSize=movies.length<=5?'w342':'w185';
  const sectors=movies.map((m,i)=>{
-  const art=m.image?.replace(/(https:\/\/image\.tmdb\.org\/t\/p\/)w\d+\//,'$1'+imageSize+'/');
+  const art=tmdbImage(m.image,smallConnection()?'w185':imageSize);
   return '<g class="wheel-sector" data-movie-index="'+i+'" transform="rotate('+(i*step)+' 200 200)"><path d="'+path+'" fill="#141B2D"/>'+(art?'<image href="'+esc(art)+'" x="'+(cx-ox)+'" y="'+(cy-outer)+'" width="'+(2*ox)+'" height="'+(iy-cy+outer)+'" preserveAspectRatio="xMidYMid slice" clip-path="url(#wheel-segment-clip)"/>':'')+'<path class="wheel-outline" d="'+path+'" fill="none" stroke="'+wheelColors[i%wheelColors.length]+'" stroke-width="2.5" stroke-linejoin="round"/></g>';
  }).join('');
  const ringPoint=(deg,r=188)=>[200+r*Math.sin(deg*Math.PI/180),200-r*Math.cos(deg*Math.PI/180)].join(' ');
@@ -388,6 +413,7 @@ async function spinWheel(direction=1){
  try{
   const result=await rpc('draw'),index=old.matches.findIndex(m=>String(m.id)===String(result.chosen?.id));
   if(index<0)throw Error('No pudimos mostrar el resultado del sorteo.');
+  warmPoster(result.chosen);
   const start=wheelAngle,target=wheelTarget(start,index,old.matches.length,direction),reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   await new Promise(resolve=>{
    const begin=performance.now(),duration=reduced?250:WHEEL_TOTAL;
@@ -408,7 +434,7 @@ async function spinWheel(direction=1){
 // lands on its corresponding side (index 0 = cara, index 1 = peso).
 const coinProfile='<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" d="M22 85c1-8 9-13 18-18l1-10c-8-5-12-12-12-23 0-14 10-24 25-24 12 0 21 7 23 18l1 9 8 11c2 3 0 5-4 5h-5l-2 8c-1 5-5 8-11 7l-8-1 1 7 16 11Z"/><path d="M64 37h5" stroke="#afbc37" stroke-width="2.5" stroke-linecap="round"/></svg>';
 function coinMarkup(movies){
- const backdrops=movies.map((m,i)=>m.image?'<img class="coin-backdrop" data-side="'+i+'" src="'+esc(m.image)+'" alt="" decoding="async" draggable="false" onerror="this.remove()">':'').join('');
+ const backdrops=movies.map((m,i)=>m.image?'<img class="coin-backdrop" data-side="'+i+'" src="'+esc(movieImage(m))+'" alt="" decoding="async" fetchpriority="'+(i===0?'auto':'low')+'" draggable="false" onerror="this.remove()">':'').join('');
  return '<div class="coin-stage" data-side="0"><div class="coin-backdrops" aria-hidden="true">'+backdrops+'</div><div class="coin-shadow"></div><button type="button" class="coin-flight" aria-label="Voltear moneda: '+esc(movies[0].title)+'" aria-describedby="coin-title"><span class="coin-object" aria-hidden="true" data-side="0"><i class="coin-rim"></i><span class="coin-face coin-heads"><span class="coin-engraving">'+coinProfile+'</span></span><span class="coin-face coin-tails" hidden><span class="coin-engraving"><span>$</span></span></span></span></button></div><div class="center coin-caption"><h2 id="coin-title" aria-live="polite">'+esc(movies[0].title)+'</h2></div>';
 }
 // Project a solid coin as one rim and one visible face. Keeping the surfaces
@@ -490,6 +516,7 @@ async function tossCoin(){
  try{
   const [result]=await Promise.all([rpc('draw'),new Promise(resolve=>setTimeout(resolve,reduced?0:280))]),index=old.matches.findIndex(m=>String(m.id)===String(result.chosen?.id));
   if(index<0||index>1)throw Error('No pudimos mostrar el resultado del sorteo.');
+  warmPoster(result.chosen);
   const start=initialSide*180,landing=start+360*12+(index===initialSide?0:180),lift=Math.min(112,stage.clientHeight*.29);
   await new Promise(resolve=>{
    const begin=performance.now(),duration=reduced?250:COIN_TOSS;
@@ -514,10 +541,10 @@ async function tossCoin(){
 function draw(){if(busy||voteAnimating||voteDragging)return;if(document.querySelector('.wheel-disc')){spinWheel();return}if(document.querySelector('.coin-object')){tossCoin();return}voteAnimating=true;document.querySelector('.random-art>div')?.classList.add('spin');document.querySelector('#draw').disabled=true;setTimeout(()=>{voteAnimating=false;act('draw')},700)}
 function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'home()':page==='setupName'?'backToMode()':page==='setup'?(watchMode==='group'?'backToName()':'backToMode()'):page==='pref'?'step>0?(step--,render(true)):(snapshot.mode==="solo"?leave():go("lobby"))':(page==='random'||page==='picked')?'go("matches")':'';
  root.className='page-'+page+(back?' has-back':'')+(page==='pref'&&step<2?' page-genres':'')+(page==='pref'&&step===1?' pref-avoid':'')+(page==='pref'&&step===2?' page-year':'')+(page==='lobby'&&s?.mode!=='solo'?' group-lobby':'');
- root.innerHTML='<header><div class="logo"><i>'+playIcon+'</i> Qué vemos</div>'+(s&&s.source==='demo'?'<span class="tag">Catálogo de prueba</span>':'')+(back?'<button class="icon" aria-label="Volver" '+(busy?'disabled':'')+' onclick="'+esc(back)+'">‹</button>':'')+'</header><main id="screen"></main>';
+ root.innerHTML='<header><div class="logo"><i>'+brandIcon+'</i> Qué vemos</div>'+(s&&s.source==='demo'?'<span class="tag">Catálogo de prueba</span>':'')+(back?'<button class="icon" aria-label="Volver" '+(busy?'disabled':'')+' onclick="'+esc(back)+'">‹</button>':'')+'</header><main id="screen"></main>';
  const errorHtml=error?'<div class="error" role="alert">'+esc(error)+'</div>':'';
  switch(page){
- case 'home':html='<div class="home-hero" aria-hidden="true"><div class="home-fan">'+heroMovies.map(m=>poster(m)).join('')+'</div></div><div class="intro"><h1>Que elegir una película no tome más tiempo que <em>verla.</em></h1><p>Encuentra en segundos una película para ver.</p></div>'+foot(btn('Comenzar','go("create")')+'<p class="hint">¿Recibiste una invitación? Abre el enlace que te enviaron.</p>');break;
+ case 'home':html='<div class="home-hero" aria-hidden="true"><div class="home-fan">'+heroMovies.map((m,i)=>poster(m,'','hero',i===3?'high':Math.abs(i-3)>1?'low':'auto')).join('')+'</div></div><div class="intro"><h1>Que elegir una película no tome más tiempo que <em>verla.</em></h1><p>Encuentra en segundos una película para ver.</p></div>'+foot(btn('Comenzar','go("create")')+'<p class="hint">¿Recibiste una invitación? Abre el enlace que te enviaron.</p>');break;
  case 'create':html='<h1 class="setup-heading">¿Cómo verás la película?</h1><div class="watch-options">'+[['solo','Solo',soloIcon],['group','Acompañado',groupIcon]].map(([mode,label,icon])=>'<button class="watch-card '+(watchMode===mode?'active':'')+'" onclick="chooseWatchMode('+esc(JSON.stringify(mode))+')" aria-label="'+label+'"><span class="watch-icon">'+icon+'</span><span>'+label+'</span>'+(watchMode===mode?'<span class="genre-check">'+checkIcon+'</span>':'')+'</button>').join('')+'</div>';break;
  case 'setupName':html='<h1 class="setup-heading"><label for="name">¿Cómo te llamas?</label></h1><form id="nameForm" class="name-form" onsubmit="event.preventDefault();confirmName()"><input id="name" maxlength="24" autocomplete="given-name" enterkeyhint="next" placeholder="Ej. Rodrigo" value="'+esc(formName)+'" oninput="formName=this.value;document.querySelector(\'#nameBtn\').disabled=!this.value.trim()"></form>'+foot('<button id="nameBtn" type="submit" form="nameForm" class="primary" '+(!formName.trim()||busy?'disabled':'')+'>Continuar</button>');break;
  case 'setup':{const solo=watchMode==='solo';html='<h1 class="setup-heading">'+(solo?'¿Cuánto tiempo tienes para ver la película?':'¿Cuánto tiempo tienen para ver la película?')+'</h1><div class="stack">'+Object.entries(durations).map(([k,v])=>'<button class="option '+(duration===k?'active':'')+'" aria-pressed="'+(duration===k)+'" '+(busy?'disabled':'')+' onclick="duration=\''+k+'\';render(false)">'+v+'<span>'+(duration===k?'✓':'○')+'</span></button>').join('')+'</div>'+foot('<button id="nameBtn" class="primary" '+(!Object.hasOwn(durations,duration)||(!solo&&!formName.trim())||busy?'disabled':'')+' onclick="create()">'+(solo?'Continuar':'Crear sala')+'</button>');break}
@@ -528,14 +555,14 @@ function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'h
  case 'voteWait':html=head('¡Listo!','Esperamos los votos de los demás participantes.')+'<div class="box">'+listPeople(true)+'</div>';break;
  case 'matches':html=head(s.mode==='solo'?(s.matches.length?'Tus favoritas':'No elegiste películas'):(s.matches.length?'¡Coincidieron!':'No hubo coincidencias'),s.matches.length?s.matches.length+' '+(s.matches.length===1?'opción para ver':'opciones para ver'):(s.mode==='solo'?'Puedes buscar otras películas.':'Ninguna película recibió un sí de todo el grupo.'))+(s.matches.length?matchCarousel():'<div class="empty">♡</div>')+foot((s.me.host?(s.matches.length>1?btn('Elegir al azar','go("random")'):s.matches.length===1?btn('Elegir esta película','tapMatch(0)'):'')+btn('Ver otras opciones',"act('again')",s.matches.length?'secondary':'primary')+btn('Reiniciar con otras categorías',"act('new_preferences')",'ghost'):'<p class="hint">El anfitrión puede elegir o iniciar otra ronda.</p>'));break;
  case 'random':{const n=s.matches.length,kind=n===2?'coin':n===6?'die':'wheel';html=head('Que el azar decida','')+(kind==='wheel'?wheelMarkup(s.matches):kind==='coin'?coinMarkup(s.matches):'<div class="random-art"><div class="die">⚄</div></div><div class="center"><h2>El dado</h2></div>')+foot('<button id="draw" class="primary" '+(busy?'disabled':'')+' onclick="draw()">'+(kind==='coin'?'Lanzar una moneda':kind==='wheel'?'Girar ruleta':'Sortear película')+'</button>'+btn('Ver coincidencias','go("matches")','secondary'));break}
- case 'picked':case 'final':{const m=s.chosen;if(!m){page='matches';render();return}const solo=s.mode==='solo',final=page==='final';html='<div class="center chosen-movie">'+head(final?'¡Película elegida!':solo?'¿Veo esta?':'¿Vemos esta?',final?(solo?'Que disfrutes la función.':'Que disfruten la función.'):'')+poster(m,'result-poster')+'<h2>'+esc(m.title)+'</h2><p>'+m.year+' · '+(m.minutes?m.minutes+' min':'Duración desconocida')+ '</p><div class="chosen-description"><p class="chosen-synopsis">'+esc(m.synopsis||'Sin sinopsis disponible.')+'</p><button class="read-more chosen-more" onclick="showSynopsis()">Seguir leyendo</button></div></div>'+foot(final?btn('Salir','home()'):(s.me.host?btn(solo?'¡Veré esta!':'¡Veremos esta!',"act('final')"):'<p class="hint">Esperando confirmación del anfitrión.</p>')+(!final&&s.me.host&&s.matches.length>1?btn('Volver a sortear','go("random")','secondary'):'')+(!final?btn('Ver coincidencias','go("matches")','ghost'):''));break}
+ case 'picked':case 'final':{const m=s.chosen;if(!m){page='matches';render();return}const solo=s.mode==='solo',final=page==='final';html='<div class="center chosen-movie">'+head(final?'¡Película elegida!':solo?'¿Veo esta?':'¿Vemos esta?',final?(solo?'Que disfrutes la función.':'Que disfruten la función.'):'')+poster(m,'result-poster','thumb','high')+'<h2>'+esc(m.title)+'</h2><p>'+m.year+' · '+(m.minutes?m.minutes+' min':'Duración desconocida')+ '</p><div class="chosen-description"><p class="chosen-synopsis">'+esc(m.synopsis||'Sin sinopsis disponible.')+'</p><button class="read-more chosen-more" onclick="showSynopsis()">Seguir leyendo</button></div></div>'+foot(final?btn('Salir','home()'):(s.me.host?btn(solo?'¡Veré esta!':'¡Veremos esta!',"act('final')"):'<p class="hint">Esperando confirmación del anfitrión.</p>')+(!final&&s.me.host&&s.matches.length>1?btn('Volver a sortear','go("random")','secondary'):'')+(!final?btn('Ver coincidencias','go("matches")','ghost'):''));break}
  case 'empty':case 'insufficient':html=head(page==='empty'?'No encontramos más opciones':'Falta un participante',page==='empty'?'No encontramos películas que cumplan todos los requisitos en esta búsqueda. Las exclusiones se mantienen.':'Se requieren al menos dos personas para continuar.')+foot((s.me.host?btn('Reiniciar con otras categorías',"act('new_preferences')"):'<p class="hint">Esperando al anfitrión.</p>'));break;
  case 'gone':html=head(s?.mode==='solo'?'Tu selección ya no está disponible':'La sala ya no está disponible',s?.mode==='solo'?'La sesión terminó o expiró.':error||'El anfitrión cerró la sala o expiró.')+foot(btn('Volver al inicio','home()'));break;
  default:html=head('Conectando…','Estamos recuperando tu sesión.')+foot(btn('Volver al inicio','home()','secondary'));break;
  }
  document.querySelector('#screen').innerHTML=errorHtml+html+(['home','join','final','gone'].includes(page)?'<footer class="credits"><button type="button" class="credits-link" onclick="showCredits()">Créditos</button></footer>':'');
  if(page==='pref'&&step===2)initYearReel();
- if(page==='vote')initSwipe();if(page==='matches')initMatchFan();if(page==='random'){initWheel();initCoin()}if(page==='picked'||page==='final')updateSynopsisMore();if(scroll)window.scrollTo(0,0);
+ if(page==='vote')initSwipe();scheduleVotePreload();if(page==='matches')initMatchFan();if(page==='random'){initWheel();initCoin()}if(page==='picked'||page==='final')updateSynopsisMore();if(scroll)window.scrollTo(0,0);
 }
 function updateSynopsisMore(){const p=document.querySelector('.chosen-synopsis'),b=document.querySelector('.chosen-more');if(p&&b)b.hidden=p.scrollHeight<=p.clientHeight+1}
 window.addEventListener('resize',updateSynopsisMore);

@@ -25,8 +25,8 @@ button:focus-visible,input:focus-visible,a:focus-visible {outline:2px solid var(
 #app {max-width:480px;margin:auto;min-height:100dvh;display:flex;flex-direction:column;padding:18px 22px max(24px,env(safe-area-inset-bottom));position:relative}
 header {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-bottom:24px;flex:none}
 .logo {display:flex;align-items:center;gap:10px;font-family:var(--display);font-size:21px;font-weight:800;letter-spacing:-1px;white-space:nowrap}
-.logo i {width:30px;height:30px;border:1.5px solid var(--accent);border-radius:10px;display:grid;place-items:center;transform:rotate(-8deg);font-style:normal;color:var(--accent)}
-.logo i svg {width:17px;height:17px}
+.logo i {width:36px;height:30px;display:grid;place-items:center;flex:none;font-style:normal}
+.brand-mark {display:block;width:100%;height:100%;object-fit:contain}
 .tag {font-size:11px;color:var(--muted);letter-spacing:.02em;border:1px solid var(--line);border-radius:999px;padding:5px 9px}
 .icon {background:var(--panel);border:1px solid var(--line);width:40px;height:40px;border-radius:50%;font-size:23px}
 main {flex:1;display:flex;flex-direction:column;min-width:0}
@@ -124,7 +124,7 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 .page-vote {height:100dvh;min-height:0;max-height:100dvh;padding:12px 18px max(10px,env(safe-area-inset-bottom));overflow:hidden}
 .page-vote header {margin-bottom:10px;min-height:36px}
 .page-vote .logo {font-size:19px}
-.page-vote .logo i {width:27px;height:27px}
+.page-vote .logo i {width:32px;height:26px}
 .page-vote main {min-height:0}
 .page-vote .vote-progress {margin-bottom:10px}
 .page-vote .vote-heading {margin-bottom:8px}
@@ -236,8 +236,7 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 /* Creación de sesión: selección de compañía y duración */
 .page-create header,.page-setup header,.page-setupName header,.page-pref header {position:relative;justify-content:center;min-height:48px;margin-bottom:40px}
 .page-create header .logo,.page-setup header .logo,.page-setupName header .logo,.page-pref header .logo {font-size:26px;gap:11px}
-.page-create header .logo i,.page-setup header .logo i,.page-setupName header .logo i,.page-pref header .logo i {width:35px;height:35px;border-radius:11px}
-.page-create header .logo i svg,.page-setup header .logo i svg,.page-setupName header .logo i svg,.page-pref header .logo i svg {width:20px;height:20px}
+.page-create header .logo i,.page-setup header .logo i,.page-setupName header .logo i,.page-pref header .logo i {width:42px;height:34px}
 .page-create header .icon,.page-setup header .icon,.page-setupName header .icon,.page-pref header .icon {position:absolute;left:0;top:50%;transform:translateY(-50%);display:grid;place-items:center}
 .setup-heading {margin:4px 0 26px}
 .watch-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -298,7 +297,7 @@ input {width:100%;background:var(--panel);border:1px solid var(--line);border-ra
 /* Encabezado coherente en pantallas con navegación hacia atrás. */
 .has-back header,.page-final header {position:relative;justify-content:center;min-height:48px}
 .has-back header .logo,.page-final header .logo {font-size:26px;gap:11px}
-.has-back header .logo i,.page-final header .logo i {width:35px;height:35px;border-radius:11px}
+.has-back header .logo i,.page-final header .logo i {width:42px;height:34px}
 .has-back header>.icon {position:absolute;left:0;top:50%;transform:translateY(-50%);display:grid;place-items:center}
 .has-back header>.tag,.page-final header>.tag {position:absolute;right:0;top:100%;font-size:9px}
 .page-picked header,.page-final header {margin-bottom:22px}
