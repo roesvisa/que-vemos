@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.3.5 — 2026-12-18
+
+Selección de géneros compacta en tres columnas, encabezado centrado con regreso a la izquierda, instrucciones breves y centradas, y eliminación de abandonar en los dos selectores de géneros.
+
 ## 1.3.4 — 2026-12-18
 
 Preferencias como acción principal de la sala, copia de invitación compacta y secundaria, avance con borde sin fondo.
