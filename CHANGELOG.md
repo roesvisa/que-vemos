@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.9.6 — 2026-12-18
+
+Subtítulo de inicio: Encuentra en segundos una película para ver.
+
 ## 1.9.5 — 2026-12-18
 
 Inicio con siete afiches en abanico hasta los bordes, título compacto, subtítulo en segundos y CTA Comenzar.
