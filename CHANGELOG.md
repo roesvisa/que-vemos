@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## 1.9.5 — 2026-12-18
+
+Inicio con siete afiches en abanico hasta los bordes, título compacto, subtítulo en segundos y CTA Comenzar.
+
+## 1.9.4 — 2026-12-18
+
+Nuevo subtítulo en inicio: Que elegir una película no tome más tiempo que verla.
+
 ## 1.9.3 — 2026-12-18
 
 Iluminación metálica de la moneda dependiente de su ángulo, reflejos especulares, canto estriado y sombra de vuelo más suave, sin modificar la geometría ni los tiempos.

@@ -48,9 +48,13 @@ function genreDock(list,max=3) {
   return '<div class="genre-dock"><div class="genre-dock-row"><div><div class="genre-slots" aria-hidden="true">'+Array.from({length:max},(_,i)=>'<i class="'+(i<list.length?'on':'')+'"></i>').join('')+'</div><div class="tiny" aria-live="polite">'+list.length+' de '+max+' seleccionados</div></div>'+btn('LISTO','next()','primary',list.length!==max)+'</div></div>';
 }
 const heroMovies=[
- {title:'Spider-Man: Un nuevo universo',image:'https://image.tmdb.org/t/p/w500/xRMZikjAHNFebD1FLRqgDZeGV4a.jpg'},
+ {title:'Paddington 2',image:'https://image.tmdb.org/t/p/w185/1OJ9vkD5xPt3skC6KguyXAgagRZ.jpg'},
+ {title:'La La Land',image:'https://image.tmdb.org/t/p/w342/uDO8zWDhfWwoFdKS4fzkUJt0Rf0.jpg'},
+ {title:'Spider-Man: Un nuevo universo',image:'https://image.tmdb.org/t/p/w342/xRMZikjAHNFebD1FLRqgDZeGV4a.jpg'},
  {title:'Mad Max: Furia en la carretera',image:'https://image.tmdb.org/t/p/w500/fnY0VRsb31A5RLVCBjuR6EFUlo2.jpg'},
- {title:'Shrek',image:'https://image.tmdb.org/t/p/w500/jTQONM7jt1yv2lL972TtmWO0UIZ.jpg'}
+ {title:'Shrek',image:'https://image.tmdb.org/t/p/w342/jTQONM7jt1yv2lL972TtmWO0UIZ.jpg'},
+ {title:'Jumanji: En la selva',image:'https://image.tmdb.org/t/p/w342/pSgXKPU5h6U89ipF7HBYajvYt7j.jpg'},
+ {title:'Indiana Jones y los cazadores del arca perdida',image:'https://image.tmdb.org/t/p/w185/ceG9VzoRAVGwivFU403Wc3AHRys.jpg'}
 ];
 function showSynopsis() {
   const m=['picked','final'].includes(page)?snapshot?.chosen:snapshot?.movies.find(x=>!Object.hasOwn(snapshot.me.votes,String(x.id)));
@@ -496,7 +500,7 @@ function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'h
  root.innerHTML='<header><div class="logo"><i>'+playIcon+'</i> Qué vemos</div>'+(s&&s.source==='demo'?'<span class="tag">Catálogo de prueba</span>':'')+(back?'<button class="icon" aria-label="Volver" '+(busy?'disabled':'')+' onclick="'+esc(back)+'">‹</button>':'')+'</header><main id="screen"></main>';
  const errorHtml=error?'<div class="error" role="alert">'+esc(error)+'</div>':'';
  switch(page){
- case 'home':html='<div class="home-hero" aria-hidden="true"><div class="home-fan">'+heroMovies.map(m=>poster(m)).join('')+'</div></div><div class="intro"><h1>Menos decidir,<br>más <em>ver.</em></h1><p>Encuentra una película para ti o para compartir. Sin cuentas, sin discusiones.</p></div>'+foot(btn('Crear sala','go("create")')+'<p class="hint">¿Recibiste una invitación? Abre el enlace que te enviaron.</p>');break;
+ case 'home':html='<div class="home-hero" aria-hidden="true"><div class="home-fan">'+heroMovies.map(m=>poster(m)).join('')+'</div></div><div class="intro"><h1>Que elegir una película no tome más tiempo que <em>verla.</em></h1><p>Encuentra una película para ver en segundos.</p></div>'+foot(btn('Comenzar','go("create")')+'<p class="hint">¿Recibiste una invitación? Abre el enlace que te enviaron.</p>');break;
  case 'create':html='<h1 class="setup-heading">¿Cómo verás la película?</h1><div class="watch-options">'+[['solo','Solo',soloIcon],['group','Acompañado',groupIcon]].map(([mode,label,icon])=>'<button class="watch-card '+(watchMode===mode?'active':'')+'" onclick="chooseWatchMode('+esc(JSON.stringify(mode))+')" aria-label="'+label+'"><span class="watch-icon">'+icon+'</span><span>'+label+'</span>'+(watchMode===mode?'<span class="genre-check">'+checkIcon+'</span>':'')+'</button>').join('')+'</div>';break;
  case 'setupName':html='<h1 class="setup-heading"><label for="name">¿Cómo te llamas?</label></h1><form id="nameForm" class="name-form" onsubmit="event.preventDefault();confirmName()"><input id="name" maxlength="24" autocomplete="given-name" enterkeyhint="next" placeholder="Ej. Rodrigo" value="'+esc(formName)+'" oninput="formName=this.value;document.querySelector(\'#nameBtn\').disabled=!this.value.trim()"></form>'+foot('<button id="nameBtn" type="submit" form="nameForm" class="primary" '+(!formName.trim()||busy?'disabled':'')+'>Continuar</button>');break;
  case 'setup':{const solo=watchMode==='solo';html='<h1 class="setup-heading">'+(solo?'¿Cuánto tiempo tienes para ver la película?':'¿Cuánto tiempo tienen para ver la película?')+'</h1><div class="stack">'+Object.entries(durations).map(([k,v])=>'<button class="option '+(duration===k?'active':'')+'" aria-pressed="'+(duration===k)+'" '+(busy?'disabled':'')+' onclick="duration=\''+k+'\';render(false)">'+v+'<span>'+(duration===k?'✓':'○')+'</span></button>').join('')+'</div>'+foot('<button id="nameBtn" class="primary" '+(!Object.hasOwn(durations,duration)||(!solo&&!formName.trim())||busy?'disabled':'')+' onclick="create()">'+(solo?'Continuar':'Crear sala')+'</button>');break}
