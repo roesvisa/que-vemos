@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.9.8 — 2026-12-18
+
+Créditos: texto de origen personalizado por el creador.
+
 ## 1.9.7 — 2026-12-18
 
 Modal de créditos con autoría de Rodrigo Vilches como Product Designer, desarrollo con Codex y Antigravity y atribución oficial de TMDB.
