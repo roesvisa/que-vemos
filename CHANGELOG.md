@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.3.8 — 2026-12-18
+
+Preferencias simplificadas a tres pasos, confirmación directa desde el año de estreno con el botón Finalizar preferencias y eliminación de la pantalla de resumen.
+
 ## 1.3.7 — 2026-12-18
 
 Cinta de años deslizable con ajuste al fotograma central, gesto animado, opción Sin preferencia al final y eliminación de flechas, barra y acción de abandono en este paso.
