@@ -1,6 +1,6 @@
 # ¿Qué vemos?
 
-**v1.10.1** · Aplicación web para elegir una película a solas, en pareja o en grupo.
+**v1.11.0** · Aplicación web para elegir una película a solas, en pareja o en grupo.
 
 **Menos decidir, más ver.**
 
@@ -16,8 +16,20 @@ Cuando nadie logra ponerse de acuerdo sobre qué ver, Qué vemos combina prefere
 - Respuestas inmutables tras confirmar. El anfitrión puede continuar con quienes hayan terminado.
 - Películas procedentes de TMDB, filtradas por las condiciones del grupo y ordenadas por afinidad.
 - Votación individual mediante cartas y gestos o botones. Resultados cuando todos terminan.
-- Elección directa o al azar: moneda (2), dado (6) o tómbola (resto de cantidades superiores a 1).
+- Elección directa o al azar: moneda (2) o ruleta (3 o más).
 - Salas que caducan seis horas después de crearse; limpieza programada cada 15 minutos.
+
+## Rutas
+
+| Ruta | Vista |
+|---|---|
+| `/` | Inicio y creación de sala o sesión individual |
+| `/sala/:id` | Sala de espera, invitación y unión |
+| `/preferencias/:id` | Selección de preferencias individuales |
+| `/votacion/:id` | Votación privada y estado sin coincidencias |
+| `/resultados/:id` | Coincidencias, moneda, ruleta y película elegida |
+
+Las rutas validan la fase real de la sala en el servidor y redirigen automáticamente si no corresponden al estado actual (soportando atrás, adelante y recarga del navegador). Los enlaces de invitación antiguos (`/?room=:id`) siguen funcionando y redirigen a `/sala/:id`.
 
 ## Arquitectura
 
@@ -29,7 +41,7 @@ Cuando nadie logra ponerse de acuerdo sobre qué ver, Qué vemos combina prefere
 | Catálogo | The Movie Database (TMDB) |
 | Publicación | Vercel |
 
-La función Edge valida los permisos de cada participante y realiza todas las operaciones contra la base de datos. Los votos y las preferencias de otras personas no se incluyen en las respuestas públicas del servicio. El navegador consulta el estado de la sala periódicamente.
+La función Edge valida los permisos de cada participante y realiza todas las operaciones contra la base de datos. Los votos y las preferencias de otras personas no se incluyen en las respuestas públicas del servicio. El navegador consulta el estado de la sala periódicamente. En modo acompañado, el sorteo tiene una línea temporal compartida por el servidor: todos los participantes reproducen la misma animación y la ficha se habilita al terminar.
 
 ## Instalación con tu propio proyecto
 

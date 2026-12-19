@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.11.0 — 2026-12-18
+
+Sorteos grupales sincronizados por reloj del servidor, gesto del anfitrión compartido, espera y fundido comunes; se impide confirmar o iniciar otro sorteo mientras el anterior está en curso.
+
 ## 1.10.1 — 2026-12-18
 
 Textos de selección de modo: «Solo yo» y «En compañía».

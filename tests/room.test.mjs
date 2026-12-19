@@ -21,7 +21,16 @@ await req('advance',guest,{},403);let s=await req('advance',host);assert.equal(s
 await req('state',pending,{},403);await req('join','d'.repeat(64),{name:'Otro'},409);assert.ok(!JSON.stringify(s).includes('key'));
 const movies=s.movies;for(const movie of movies)await req('vote',host,{movie:movie.id,yes:true});s=await req('state',guest);assert.deepEqual(s.me.votes,{});assert.deepEqual(s.matches,[]);
 for(const [i,movie] of movies.entries())s=await req('vote',guest,{movie:movie.id,yes:i%2===0});
-assert.equal(s.phase,'results');assert.equal(s.matches.length,Math.ceil(movies.length/2));await req('draw',guest,{},403);const first=await req('draw',host);const second=await req('draw',host);assert.notEqual(first.chosen.id,second.chosen.id);s=await req('final',host);assert.equal(s.phase,'final');assert.equal((await req('state',guest)).chosen.id,s.chosen.id);
+assert.equal(s.phase,'results');assert.equal(s.matches.length,Math.ceil(movies.length/2));await req('draw',guest,{},403);const first=await req('draw',host,{direction:-1,angle:42});assert.equal(first.chosen,null);assert.equal(first.draw.direction,-1);assert.equal(first.draw.angle,42);assert.ok(first.draw.startAt>first.draw.serverNow);
+const remote=await req('state',guest);assert.equal(remote.chosen,null);assert.deepEqual({...remote.draw,serverNow:0},{...first.draw,serverNow:0});
+await req('draw',host,{},409);await req('final',host,{},409);await req('choose',host,{movie:movies[0].id},409);
+const actualNow=Date.now;let now=first.draw.revealAt-1;Date.now=()=>now;
+try{
+ assert.equal((await req('state',guest)).chosen,null);
+ now++;const ended=await req('state',guest);assert.equal(ended.draw,null);assert.equal(ended.chosen.id,first.matches[first.draw.index].id);
+ const second=await req('draw',host);assert.equal(second.chosen,null);assert.notEqual(second.draw.id,first.draw.id);assert.notEqual(second.matches[second.draw.index].id,ended.chosen.id);
+ now=second.draw.revealAt;s=await req('final',host);
+}finally{Date.now=actualNow}assert.equal(s.phase,'final');assert.equal((await req('state',guest)).chosen.id,s.chosen.id);
 await req('close',host);await req('state',guest,{},404);
 console.log('PASS: sala, exclusión, confirmaciones, privacidad, votos, sorteo y cierre (BD simulada).');
 

@@ -6,4 +6,7 @@ node_modules/
 public/config.js
 dist/
 .supabase/
+supabase/.temp/
 .vercel/
+.vercel
+.env*
