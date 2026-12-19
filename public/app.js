@@ -645,7 +645,7 @@ async function playSharedDraw(d){
  }catch(e){error=e.message;voteAnimating=false;if([403,404].includes(e.status)){closed=true;page='gone'}else{page='loading';snapshot=null}render(true);poll()}
 }
 function draw(){if(busy||voteAnimating||voteDragging)return;if(document.querySelector('.wheel-disc')){spinWheel();return}if(document.querySelector('.coin-object')){tossCoin();return}if(snapshot?.mode==='group'){requestSharedDraw({});return}voteAnimating=true;document.querySelector('.random-art>div')?.classList.add('spin');document.querySelector('#draw').disabled=true;setTimeout(()=>{voteAnimating=false;act('draw')},700)}
-function confirmRestartToMode(){confirmBox('¿Cambiar preferencias?','Se borrará tu selección actual y volverás al inicio para elegir si verás la película solo o en compañía.','restartToMode()')}
+function confirmRestartToMode(){confirmBox('¿Cambiar preferencias?','Se borrará tu selección actual y volverás al inicio para elegir nuevamente.','restartToMode()')}
 async function restartToMode(){
  const prevRoom=roomId,prevToken=token;
  sharedDrawId=null;matchIndex=0;pickedFrom='matches';inviteCopied=false;watchMode=null;formName='';duration='';
