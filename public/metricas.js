@@ -171,6 +171,7 @@ function renderDashboard(data, key) {
     '<header class="metrics-head">' +
     '<div class="logo"><i><img class="brand-mark" src="/logo.svg" alt=""></i> Métricas</div>' +
     '<div class="metrics-actions">' +
+    '<a class="secondary" href="/?prueba=1" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:38px;padding:7px 13px;width:auto;font-size:13px;border-color:#00D4DE;color:#00D4DE">Probar app</a>' +
     '<button type="button" class="secondary" id="settings-btn">' + (settingsOpen ? 'Cerrar vista' : 'Configurar') + '</button>' +
     '<button type="button" class="secondary" id="refresh-btn">Actualizar</button>' +
     '<button type="button" class="btn-danger" id="reset-btn">Resetear</button>' +

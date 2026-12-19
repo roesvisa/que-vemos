@@ -18,9 +18,15 @@ function routeForPage(p=page,id=roomId){
  if(['matches','random','picked','preview','final'].includes(p))return '/resultados/'+encodeURIComponent(id);
  return '/sala/'+encodeURIComponent(id);
 }
+const TEST_STORE='que-vemos:test-mode';
+const initialParams=new URLSearchParams(location.search);
+if(initialParams.get('prueba')==='1')sessionStorage.setItem(TEST_STORE,'1');
+let testMode=sessionStorage.getItem(TEST_STORE)==='1';
+function isTestSession(){return testMode||!!snapshot?.isTest}
 function syncRoute(replace=false){
- const target=routeForPage();
- if(location.pathname===target&&!location.search)return;
+ const base=routeForPage();
+ const target=isTestSession()?base+'?prueba=1':base;
+ if(location.pathname+location.search===target)return;
  history[replace?'replaceState':'pushState'](null,'',target);
 }
 const initialRoute=parseRoute();
@@ -115,7 +121,7 @@ function showSynopsis() {
   if(!m||busy||voteAnimating||voteDragging)return;
   openModal('<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="dialog synopsis-dialog" role="dialog" aria-modal="true" aria-labelledby="synopsis-title"><h2 id="synopsis-title">'+esc(m.title)+'</h2><p>'+esc(m.synopsis||'Sinopsis no disponible.')+'</p>'+btn('Cerrar','closeModal()','secondary')+'</div></div>');
 }
-const invite=()=>location.origin+'/sala/'+encodeURIComponent(roomId);
+const invite=()=>location.origin+'/sala/'+encodeURIComponent(roomId)+(isTestSession()?'?prueba=1':'');
 function closeModal(){
  modal.innerHTML='';
  root.inert=false;
@@ -153,7 +159,7 @@ async function act(action,data={}){
  finally{busy=false;render(true)}
 }
 async function poll(){if(busy||voteAnimating||voteDragging||polling||(!snapshot&&['create','setup','setupName'].includes(page))||!token||!roomId||closed)return;polling=true;const priorRevision=revision;try{const previous=snapshot,latest=await rpc('state');if(busy||voteAnimating||voteDragging||priorRevision!==revision)return;if(JSON.stringify(previous)!==JSON.stringify(latest)){const before=page;snapshot=latest;refreshPage(previous);const sameVote=before==='vote'&&page==='vote'&&JSON.stringify(previous?.me.votes)===JSON.stringify(latest.me.votes)&&JSON.stringify(previous?.movies)===JSON.stringify(latest.movies);if(page!=='pref'&&!sameVote)render(false)}}catch(e){if(voteAnimating||voteDragging||priorRevision!==revision)return;if([403,404].includes(e.status)){closed=true;page='gone';error=e.message;syncRoute(true);render(true)}else if(!snapshot){error=e.message;render(false)}}finally{polling=false}}
-function create(){if(busy||!Object.hasOwn(durations,duration)||!watchMode||(watchMode==='group'&&!formName.trim()))return;roomId=roomId||crypto.randomUUID();token=token||makeToken();act('create',{name:watchMode==='solo'?'Tú':formName.trim(),duration,mode:watchMode})}
+function create(){if(busy||!Object.hasOwn(durations,duration)||!watchMode||(watchMode==='group'&&!formName.trim()))return;roomId=roomId||crypto.randomUUID();token=token||makeToken();act('create',{name:watchMode==='solo'?'Tú':formName.trim(),duration,mode:watchMode,isTest:testMode})}
 function join(){if(!formName.trim())return;token=token||makeToken();act('join',{name:formName})}
 function edit(){step=0;go('pref')}
 const wantLimit=()=>snapshot?.wantLimit||3;
@@ -647,7 +653,7 @@ function emptyStateView(s){
 }
 function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'home()':page==='setupName'?'backToMode()':page==='setup'?(watchMode==='group'?'backToName()':'backToMode()'):page==='pref'?'step>0?(step--,render(true)):(snapshot.mode==="solo"?leave():go("lobby"))':page==='random'?(s?.me.host?'go("matches")':''):page==='preview'?'closePreview()':page==='picked'?(s?.me.host?'go(pickedFrom)':''):'';
  root.className='page-'+page+(page==='matches'&&s&&!s.matches.length?' page-empty':'')+(back?' has-back':'')+(page==='pref'&&step<2?' page-genres':'')+(page==='pref'&&step===1?' pref-avoid':'')+(page==='pref'&&step===2?' page-year':'')+(page==='lobby'&&s?.mode!=='solo'?' group-lobby':'');
- root.innerHTML='<header><div class="logo"><i>'+brandIcon+'</i> Qué vemos</div>'+(s&&s.source==='demo'?'<span class="tag">Catálogo de prueba</span>':'')+(back?'<button class="icon" aria-label="Volver" '+(busy?'disabled':'')+' onclick="'+esc(back)+'">‹</button>':'')+'</header><main id="screen"></main>';
+ root.innerHTML='<header><div class="logo"><i>'+brandIcon+'</i> Qué vemos</div>'+(isTestSession()?'<span class="tag test-tag">Prueba · sin métricas</span>':(s&&s.source==='demo'?'<span class="tag">Catálogo de prueba</span>':''))+(back?'<button class="icon" aria-label="Volver" '+(busy?'disabled':'')+' onclick="'+esc(back)+'">‹</button>':'')+'</header><main id="screen"></main>';
  const errorHtml=error?'<div class="error" role="alert">'+esc(error)+'</div>':'';
  switch(page){
  case 'home':html='<div class="home-hero" aria-hidden="true"><div class="home-fan">'+heroMovies.map((m,i)=>poster(m,'','hero',i===3?'high':Math.abs(i-3)>1?'low':'auto')).join('')+'</div></div><div class="intro"><h1>Que <em>elegir una película</em> no tome más tiempo que verla.</h1><p>Encuentra en segundos una película para ver.</p></div>'+foot(btn('Comenzar','go("create")')+'<p class="hint">¿Recibiste una invitación? Abre el enlace que te enviaron.</p>');break;
