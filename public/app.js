@@ -159,7 +159,11 @@ async function act(action,data={}){
  finally{busy=false;render(true)}
 }
 async function poll(){if(busy||voteAnimating||voteDragging||polling||(!snapshot&&['create','setup','setupName'].includes(page))||!token||!roomId||closed)return;polling=true;const priorRevision=revision;try{const previous=snapshot,latest=await rpc('state');if(busy||voteAnimating||voteDragging||priorRevision!==revision)return;if(JSON.stringify(previous)!==JSON.stringify(latest)){const before=page;snapshot=latest;refreshPage(previous);const sameVote=before==='vote'&&page==='vote'&&JSON.stringify(previous?.me.votes)===JSON.stringify(latest.me.votes)&&JSON.stringify(previous?.movies)===JSON.stringify(latest.movies);if(page!=='pref'&&!sameVote)render(false)}}catch(e){if(voteAnimating||voteDragging||priorRevision!==revision)return;if([403,404].includes(e.status)){closed=true;page='gone';error=e.message;syncRoute(true);render(true)}else if(!snapshot){error=e.message;render(false)}}finally{polling=false}}
-function create(){if(busy||!Object.hasOwn(durations,duration)||!watchMode||(watchMode==='group'&&!formName.trim()))return;roomId=roomId||crypto.randomUUID();token=token||makeToken();act('create',{name:watchMode==='solo'?'Tú':formName.trim(),duration,mode:watchMode,isTest:testMode})}
+async function fetchGeo(){
+ if(testMode)return null;
+ try{const r=await fetch('/api/geo',{signal:AbortSignal.timeout(1200)});return r.ok?await r.json():null}catch{return null}
+}
+async function create(){if(busy||!Object.hasOwn(durations,duration)||!watchMode||(watchMode==='group'&&!formName.trim()))return;roomId=roomId||crypto.randomUUID();token=token||makeToken();const geo=await fetchGeo();act('create',{name:watchMode==='solo'?'Tú':formName.trim(),duration,mode:watchMode,isTest:testMode,geo})}
 function join(){if(!formName.trim())return;token=token||makeToken();act('join',{name:formName})}
 function edit(){step=0;go('pref')}
 const wantLimit=()=>snapshot?.wantLimit||3;

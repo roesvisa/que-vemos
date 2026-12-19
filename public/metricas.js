@@ -13,6 +13,9 @@ const SECTION_DEFS = [
   { id: 'pickedVia', title: 'Cómo confirmaron', what: 'Cuenta si la película final salió por elección directa, moneda o ruleta.', use: 'Indica si el azar realmente ayuda a cerrar decisiones o si prefieren elegir a mano.' },
   { id: 'noMatch', title: 'Sin opciones (detalle)', what: 'Separa las rondas sin acuerdo al votar de las búsquedas donde TMDB devolvió 0 resultados.', use: 'Te ayuda a saber si el problema es falta de catálogo o diferencias de gusto.' },
   { id: 'recovery', title: 'Recuperación tras Sin señal', what: 'Sigue a las sesiones que cayeron en «SIN SEÑAL»: cuántas reintentaron con 5 categorías, cuántas lograron coincidencias o confirmaron, cuántas cayeron 2+ veces y cuántas abandonaron.', use: 'Valida si el reintento lúdico de 5 categorías realmente rescata salas que iban a abandonar.' },
+  { id: 'peakHours', title: 'Horarios pico (Chile)', what: 'Distribución de salas creadas por hora del día en horario America/Santiago (00 a 23 h).', use: 'Te indica a qué hora se usa más la app para publicar novedades o hacer pruebas sin molestar.' },
+  { id: 'peakDays', title: 'Días más activos', what: 'Cantidad de salas creadas según el día de la semana (Lun–Dom).', use: 'Ej.: confirma si el uso fuerte se concentra en viernes y sábado.' },
+  { id: 'locations', title: 'Ciudad y país aproximado', what: 'Ubicación aproximada inferida desde cabeceras de red al crear la sala, sin GPS ni guardar la IP.', use: 'Te muestra en qué ciudades o países tiene más movimiento tu app.' },
   { id: 'mode', title: 'Modo de uso', what: 'Compara cuántas salas se crean para ver solo versus en compañía.', use: 'Ej.: si la mayoría usa «En compañía», prioriza mejoras en invitaciones y sorteos.' },
   { id: 'final', title: 'Botón final pulsado', what: 'Cuenta cuántas veces se confirmó una película con «¡Veremos esta!» (grupo) o «¡Veré esta!» (solo).', use: 'Sirve para comparar conversiones finales entre ambos modos.' },
   { id: 'draw', title: 'Sorteo usado', what: 'Muestra cuántas veces usaron la moneda (2 coincidencias) frente a la ruleta (3 o más).', use: 'Te indica qué mecánica de azar se activa más en las partidas.' },
@@ -63,6 +66,16 @@ function segmentsTable(items) {
   return '<table class="seg-table"><thead><tr><th>Grupo</th><th>Sesiones</th><th>Éxito</th><th>Tiempo</th><th>Rondas</th></tr></thead><tbody>' +
     items.map(s => '<tr><td>' + esc(s.label) + '</td><td>' + s.sessions + '</td><td>' + s.successRate + '%</td><td>' + fmtTime(s.avgSeconds) + '</td><td>' + (s.avgRounds ?? '—') + '</td></tr>').join('') +
     '</tbody></table>';
+}
+function hourChart(items) {
+  if (!items?.length) return '<p class="tiny">Sin datos aún.</p>';
+  const max = Math.max(1, ...items.map(i => i.count));
+  return '<div class="hour-chart" role="img" aria-label="Salas por hora del día">' +
+    items.map(i => {
+      const pct = i.count ? Math.max(6, Math.round((i.count / max) * 100)) : 0;
+      return '<div class="hour-col" title="' + i.hour + ':00 — ' + i.count + ' salas"><div class="hour-bar ' + (i.count ? '' : 'empty') + '" style="height:' + pct + '%"></div></div>';
+    }).join('') +
+    '</div><div class="hour-legend"><span>00h</span><span>06h</span><span>12h</span><span>18h</span><span>23h</span></div>';
 }
 
 function infoBtn(id) {
@@ -134,6 +147,9 @@ function renderDashboard(data, key) {
     pickedVia: sectionCard('pickedVia', bars(pickedViaBars, '')),
     noMatch: sectionCard('noMatch', bars(noMatchBars, 'pink')),
     recovery: sectionCard('recovery', bars(recoveryBars, '')),
+    peakHours: sectionCard('peakHours', hourChart(data.peakHours)).replace('<section class="metrics-section">', '<section class="metrics-section span-full">'),
+    peakDays: sectionCard('peakDays', bars(data.peakDays || [], 'cyan')),
+    locations: sectionCard('locations', bars(data.locations || [], '')),
     mode: sectionCard('mode', bars(modeBars, 'cyan')),
     final: sectionCard('final', bars(finalBars, '')),
     draw: sectionCard('draw', bars(drawBars, '')),
