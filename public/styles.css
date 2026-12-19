@@ -317,8 +317,8 @@ input {width:100%;background:var(--panel);border:1px solid var(--line-control);b
 .has-back header .logo,.page-final header .logo {font-size:26px;gap:11px}
 .has-back header .logo i,.page-final header .logo i {width:42px;height:34px}
 .has-back header>.icon {position:absolute;left:0;top:50%;transform:translateY(-50%);display:grid;place-items:center}
-.has-back header>.tag,.page-final header>.tag {position:absolute;right:0;top:100%;font-size:9px}
-.page-picked header,.page-preview header,.page-final header {margin-bottom:22px}
+.has-back header>.tag,.page-final header>.tag {position:absolute;right:0;top:100%;margin-top:4px;font-size:9px;z-index:2}
+.page-picked header,.page-preview header,.page-final header {margin-bottom:28px}
 .chosen-movie h1 {margin-bottom:20px}
 @media(max-width:340px){.has-back header .logo,.page-final header .logo {font-size:22px}}
 
@@ -326,6 +326,7 @@ input {width:100%;background:var(--panel);border:1px solid var(--line-control);b
 /* Ficha compacta: la sinopsis completa permanece disponible en el diálogo. */
 #app.page-picked,#app.page-preview,#app.page-final {height:100dvh;min-height:0;overflow:hidden;padding-top:14px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
 .page-picked header,.page-preview header,.page-final header {margin-bottom:10px}
+.page-picked header:has(.tag),.page-preview header:has(.tag),.page-final header:has(.tag) {margin-bottom:28px}
 .page-picked main,.page-preview main,.page-final main {min-height:0}
 .chosen-movie {display:flex;flex:1;min-height:0;flex-direction:column;align-items:center;gap:6px}
 .chosen-movie h1 {margin:0 0 5px;flex:none}
@@ -341,6 +342,18 @@ input {width:100%;background:var(--panel);border:1px solid var(--line-control);b
 .chosen-more[hidden] {display:none}
 .page-picked .actions,.page-preview .actions,.page-final .actions {flex:none;gap:7px;padding-top:10px}
 .page-picked .credits,.page-preview .credits,.page-final .credits {flex:none;margin-top:10px}
+.final-showcase {display:flex;flex:1;min-height:0;flex-direction:column;align-items:center}
+.final-showcase h1 {margin:2px 0 4px;flex:none}
+.final-showcase>p {margin:0 0 14px;text-align:center;font-size:14px;flex:none}
+.final-card-stage {position:relative;flex:1;min-height:0;width:100%;max-width:340px;display:grid;place-items:center;isolation:isolate;padding:4px}
+.final-card-aura {position:absolute;inset:-14px;border-radius:34px;overflow:hidden;z-index:0;pointer-events:none;filter:blur(22px);animation:auraPulse 4.6s ease-in-out infinite}
+.final-card-aura::before {content:"";position:absolute;inset:-45%;background:conic-gradient(from 0deg,rgba(212,255,0,.85),transparent 22%,rgba(255,46,147,.72) 48%,transparent 68%,rgba(0,212,222,.58) 84%,rgba(212,255,0,.85));animation:auraSpin 9s linear infinite}
+.final-movie-card {position:relative;inset:auto;width:100%;height:100%;min-height:240px;z-index:1;border-color:rgba(212,255,0,.6);box-shadow:0 16px 40px rgba(0,0,0,.58);cursor:default}
+.final-movie-card .movie-info {text-align:left}
+.final-movie-card .movie-info p {-webkit-line-clamp:2}
+@keyframes auraSpin {from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes auraPulse {0%,100%{opacity:.52;transform:scale(.96)}50%{opacity:.95;transform:scale(1.03)}}
+@media(prefers-reduced-motion:reduce){.final-card-aura,.final-card-aura::before{animation:none}}
 @media(min-width:700px){#app.page-picked,#app.page-preview,#app.page-final {height:calc(100dvh - 44px);min-height:0}}
 @media(max-height:710px){.chosen-movie .result-poster{height:min(26dvh,170px)}.chosen-synopsis{-webkit-line-clamp:2}.page-picked .actions,.page-preview .actions,.page-final .actions{gap:5px;padding-top:6px}.page-picked .actions button,.page-preview .actions button,.page-final .actions button{min-height:45px;padding:10px}.page-picked .credits,.page-preview .credits,.page-final .credits{margin-top:6px}}
 
