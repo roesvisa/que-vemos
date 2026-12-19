@@ -36,11 +36,11 @@ async function catalog(s,token){if(!token)return {source:'demo',movies:fallback.
 function allVoted(s,p){return s.movies.length>0&&s.movies.every(m=>Object.hasOwn(p.votes,String(m.id)))}
 function matches(s){return s.movies.filter(m=>s.people.every(p=>p.votes[m.id]===true))}
 const minimumPeople=s=>s.mode==='solo'?1:2;
-function finalize(s){if(s.people.length<minimumPeople(s)){s.phase='insufficient';return}if(s.people.every(p=>allVoted(s,p))){s.phase='results';s.matches=matches(s);if(!s.matches.length)s.emptyCount=(s.emptyCount||0)+1}}
+function finalize(s){if(s.people.length<minimumPeople(s)){s.phase='insufficient';return}if(s.people.every(p=>allVoted(s,p))){s.phase='results';s.matches=matches(s);if(!s.matches.length&&s.mode!=='solo')s.emptyCount=(s.emptyCount||0)+1}}
 // One server-clock event per group draw; the ordinary result stays hidden until the reveal.
 const activeDraw=(s,now=Date.now())=>s.phase==='results'&&s.draw&&now<s.draw.revealAt?s.draw:null;
 const wantLimitFor=s=>(s.emptyCount||0)>=1?5:3;
-function view(s,p,id,expires){const now=Date.now(),draw=activeDraw(s,now);return {id,expires,phase:s.phase,mode:s.mode==='solo'?'solo':'group',isTest:!!s.isTest,duration:s.duration,source:s.source,round:s.round,emptyCount:s.emptyCount||0,wantLimit:wantLimitFor(s),genreSeed:s.genreSeed||0,people:s.people.map(q=>({id:q.id,name:q.name,confirmed:!!q.prefs,voted:allVoted(s,q),host:q.id===s.host})),me:{id:p.id,host:p.id===s.host,confirmed:!!p.prefs,votes:p.votes},movies:s.phase==='voting'?s.movies:[],matches:['results','final'].includes(s.phase)?s.matches:[],chosen:draw?null:s.chosen||null,draw:draw?{...draw,serverNow:now}:null}}
+function view(s,p,id,expires){const now=Date.now(),draw=activeDraw(s,now);return {id,expires,phase:s.phase,mode:s.mode==='solo'?'solo':'group',isTest:!!s.isTest,duration:s.duration,source:s.source,round:s.round,emptyCount:s.emptyCount||0,wantLimit:wantLimitFor(s),genreSeed:s.genreSeed||0,people:s.people.map(q=>({id:q.id,name:q.name,confirmed:!!q.prefs,voted:allVoted(s,q),host:q.id===s.host})),me:{id:p.id,host:p.id===s.host,confirmed:!!p.prefs,prefs:p.prefs||null,votes:p.votes},movies:s.phase==='voting'?s.movies:[],matches:['results','final'].includes(s.phase)?s.matches:[],chosen:draw?null:s.chosen||null,draw:draw?{...draw,serverNow:now}:null}}
 function uniform(n){const a=new Uint32Array(1),max=Math.floor(2**32/n)*n;do{crypto.getRandomValues(a)}while(a[0]>=max);return a[0]%n}
 const MAX_ROUNDS=10,CATALOG_COOLDOWN_MS=3000,MAX_BODY_BYTES=8000;
 const DEFAULT_ORIGINS=['https://que-vemos-peliculas.vercel.app','https://en-comun-peliculas.vercel.app','https://que-vemos-roesvisa.vercel.app','http://localhost:3000','http://127.0.0.1:3000'];
