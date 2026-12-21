@@ -74,8 +74,31 @@ globalThis.fetch=async url=>{
 try{
  const result=await catalog(selection,'mock-token');
  assert.equal(result.movies.length,10);
+ assert.equal(new Set(result.movies.map(m=>m.id)).size,10);
  assert.ok(result.movies.every(m=>!m.genres.includes('Terror')));
- assert.ok(result.movies.every(m=>m.id!==1));
  assert.deepEqual(result.movies.map(m=>rank(m,selection)),result.movies.map(m=>rank(m,selection)).sort((a,b)=>b-a));
+ const expectedCore=[3,4,6,7,9,10,13];
+ for(const id of expectedCore)assert.ok(result.movies.some(m=>m.id===id),'falta core '+id);
 }finally{globalThis.fetch=originalFetch}
-console.log('PASS: catálogo TMDB simulado, máximo diez en orden de afinidad y sin exclusiones.');
+console.log('PASS: catálogo TMDB simulado, híbrido 7+3, orden de afinidad y sin exclusiones.');
+
+// Hybrid rotation test with larger pool: top 7 stay stable, remaining 3 rotate from discovery pool.
+const bigPool=Array.from({length:30},(_,i)=>({id:i+1,title:'Película '+(i+1),release_date:'2005-01-01',genre_ids:i<7?[28,12,35]:[28,12],vote_average:i<7?9:7,vote_count:1000}));
+globalThis.fetch=async url=>{
+ const u=new URL(url);
+ if(u.pathname.endsWith('/discover/movie'))return Response.json({total_pages:1,results:bigPool});
+ const id=Number(u.pathname.split('/').at(-1));
+ return Response.json({runtime:100,genres:bigPool[id-1].genre_ids.map(id=>({id}))});
+};
+try{
+ const discSets=new Set();
+ for(let run=0;run<12;run++){
+  const res=await catalog(selection,'mock-token');
+  assert.equal(res.movies.length,10);
+  const coreIds=res.movies.filter(m=>m.id<=7).map(m=>m.id).sort((a,b)=>a-b);
+  assert.deepEqual(coreIds,[1,2,3,4,5,6,7]);
+  discSets.add(res.movies.filter(m=>m.id>7).map(m=>m.id).sort((a,b)=>a-b).join(','));
+ }
+ assert.ok(discSets.size>1,'las 3 sugerencias rotadas deberían variar entre salas');
+}finally{globalThis.fetch=originalFetch}
+console.log('PASS: rotación híbrida 7+3 mantiene las 7 mejores y varía las 3 de descubrimiento.');
