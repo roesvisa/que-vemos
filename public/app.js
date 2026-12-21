@@ -11,8 +11,20 @@ function parseRoute(pathname=location.pathname,search=location.search){
  if(q)return {section:'sala',roomId:q,legacy:true};
  return {section:'home',roomId:null};
 }
+const platformList=[
+ ['all','Todas'],
+ ['netflix','Netflix'],
+ ['prime','Prime Video'],
+ ['disney','Disney+'],
+ ['max','Max'],
+ ['apple','Apple TV+'],
+ ['paramount','Paramount+'],
+ ['crunchyroll','Crunchyroll']
+];
+const platformLabels=Object.fromEntries(platformList);
+const specificPlatformKeys=platformList.slice(1).map(([k])=>k);
 function routeForPage(p=page,id=roomId){
- if(!id||['home','create','setupName','setup'].includes(p))return '/';
+ if(!id||['home','create','setupName','setup','setupPlatforms'].includes(p))return '/';
  if(p==='pref')return '/preferencias/'+encodeURIComponent(id);
  if(['vote','voteWait','empty'].includes(p))return '/votacion/'+encodeURIComponent(id);
  if(['matches','random','picked','preview','final'].includes(p))return '/resultados/'+encodeURIComponent(id);
@@ -30,7 +42,7 @@ function syncRoute(replace=false){
  history[replace?'replaceState':'pushState'](null,'',target);
 }
 const initialRoute=parseRoute();
-let roomId=initialRoute.roomId,token=null,snapshot=null,page=roomId?'join':'home',draft={want:[],avoid:[],year:null},step=0,formName='',watchMode=null,duration='',busy=false,error='',localChoice=null,closed=false,voteAnimating=false,voteDragging=false,revision=0,polling=false,inviteCopied=false,matchIndex=0,pickedFrom='matches';
+let roomId=initialRoute.roomId,token=null,snapshot=null,page=roomId?'join':'home',draft={want:[],avoid:[],year:null},step=0,formName='',watchMode=null,duration='',selectedProviders=['all'],busy=false,error='',localChoice=null,closed=false,voteAnimating=false,voteDragging=false,revision=0,polling=false,inviteCopied=false,matchIndex=0,pickedFrom='matches';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const makeToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
 const storeKey=()=> 'en-comun:'+roomId;
@@ -129,7 +141,7 @@ function closeModal(){
  lastModalTrigger=null;
 }
 function showCredits(){
- openModal('<div class="overlay" onclick="if(event.target===this)closeModal()"><section class="dialog credits-dialog" role="dialog" aria-modal="true" aria-labelledby="credits-title"><div class="credits-heading"><h2 id="credits-title">Créditos</h2><button type="button" class="icon credits-close" aria-label="Cerrar créditos" onclick="closeModal()">'+crossIcon+'</button></div><div class="credits-creator"><div class="logo"><i>'+brandIcon+'</i> Qué vemos</div><h3>Rodrigo Vilches</h3><p class="creator-role">Creador y Product Designer</p><p>Una idea que nació de esas noches con mi esposa Mariel en las que cuesta decidir qué película ver. Diseñada para dedicar menos tiempo a elegir y más a disfrutar, a solas o en compañía.</p><p>Desarrollada con el apoyo de <strong>Codex</strong> y <strong>Antigravity</strong>.</p></div><div class="credits-source"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer"><img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB · The Movie Database" width="80" height="58"></a><p>Información y afiches de películas proporcionados por The Movie Database (TMDB).</p><p class="tmdb-notice" lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>'+btn('Cerrar','closeModal()','secondary')+'</section></div>','.credits-close');
+ openModal('<div class="overlay" onclick="if(event.target===this)closeModal()"><section class="dialog credits-dialog" role="dialog" aria-modal="true" aria-labelledby="credits-title"><div class="credits-heading"><h2 id="credits-title">Créditos</h2><button type="button" class="icon credits-close" aria-label="Cerrar créditos" onclick="closeModal()">'+crossIcon+'</button></div><div class="credits-creator"><div class="logo"><i>'+brandIcon+'</i> Qué vemos</div><h3>Rodrigo Vilches</h3><p class="creator-role">Creador y Product Designer</p><p>Una idea que nació de esas noches con mi esposa Mariel en las que cuesta decidir qué película ver. Diseñada para dedicar menos tiempo a elegir y más a disfrutar, a solas o en compañía.</p><p>Desarrollada con el apoyo de <strong>Codex</strong> y <strong>Antigravity</strong>.</p></div><div class="credits-source"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer"><img src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_square_2-d537fb228cf3ded904ef09b136fe3fec72548ebc1fea3fbbd1ad9e36364db38b.svg" alt="TMDB · The Movie Database" width="80" height="58"></a><p>Información y afiches de películas proporcionados por The Movie Database (TMDB).</p><p class="tmdb-notice" lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data provided by JustWatch.</p></div>'+btn('Cerrar','closeModal()','secondary')+'</section></div>','.credits-close');
 }
 modal.addEventListener('keydown',e=>{
  if(!modal.querySelector('[role="dialog"]'))return;
@@ -149,7 +161,7 @@ function chooseWatchMode(mode){watchMode=mode;go(mode==='group'?'setupName':'set
 function confirmName(){if(!formName.trim()||busy)return;formName=formName.trim();go('setup')}
 function backToName(){if(busy)return;roomId=null;token=null;go('setupName')}
 function backToMode(){if(busy)return;roomId=null;token=null;go('create')}
-function home(){sharedDrawId=null;matchIndex=0;pickedFrom='matches';inviteCopied=false;watchMode=null;formName='';duration='';if(roomId)sessionStorage.removeItem(storeKey());roomId=null;token=null;snapshot=null;closed=false;localChoice=null;draft={want:[],avoid:[],year:null};step=0;go('home',true)}
+function home(){sharedDrawId=null;matchIndex=0;pickedFrom='matches';inviteCopied=false;watchMode=null;formName='';duration='';selectedProviders=['all'];if(roomId)sessionStorage.removeItem(storeKey());roomId=null;token=null;snapshot=null;closed=false;localChoice=null;draft={want:[],avoid:[],year:null};step=0;go('home',true)}
 function refreshPage(old){if(!snapshot)return;const s=snapshot;if(old&&old.round!==s.round){matchIndex=0;pickedFrom='matches';draft={want:[],avoid:[],year:null};step=0;localChoice=null}if(s.phase==='preferences'){if(s.mode==='solo'&&!s.me.confirmed){if(page!=='pref')step=0;page='pref'}else if(page!=='pref'||s.me.confirmed)page='lobby'}else if(s.phase==='voting'){page=s.people.find(p=>p.id===s.me.id)?.voted?'voteWait':'vote'}else if(s.phase==='results'){if(s.draw){localChoice=null;pickedFrom='random';page='random';syncRoute(true);return}if(page==='preview'&&localChoice&&s.matches.some(m=>String(m.id)===String(localChoice.id))){syncRoute(true);return}if(!['random','picked','matches'].includes(page))page='matches';if(s.chosen&&(!old?.chosen||old.chosen.id!==s.chosen.id))page='picked';if(!s.chosen&&page==='picked')page='matches'}else{localChoice=null;page=s.phase};syncRoute(true)}
 async function rpc(action,data={}){if(!API)throw Error('Falta configurar la URL de Supabase en config.js.');const sent=Date.now();const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,room:roomId,token,...data})});let result;try{result=await r.json()}catch{throw Error('No pudimos conectar con el servicio.')}if(!r.ok){const e=Error(result.error||'No pudimos completar la solicitud.');e.status=r.status;throw e}if(result.draw)sharedClockOffset=result.draw.serverNow-(sent+Date.now())/2;return result}
 async function act(action,data={}){
@@ -158,13 +170,23 @@ async function act(action,data={}){
  catch(e){error=e.message;if((e.status===403||e.status===404)&&snapshot&&action!=='create'){closed=true;page='gone';syncRoute(true)}}
  finally{busy=false;render(true)}
 }
-async function poll(){if(busy||voteAnimating||voteDragging||polling||(!snapshot&&['create','setup','setupName'].includes(page))||!token||!roomId||closed)return;polling=true;const priorRevision=revision;try{const previous=snapshot,latest=await rpc('state');if(busy||voteAnimating||voteDragging||priorRevision!==revision)return;if(JSON.stringify(previous)!==JSON.stringify(latest)){const before=page;snapshot=latest;refreshPage(previous);const sameVote=before==='vote'&&page==='vote'&&JSON.stringify(previous?.me.votes)===JSON.stringify(latest.me.votes)&&JSON.stringify(previous?.movies)===JSON.stringify(latest.movies);if(page!=='pref'&&!sameVote)render(false)}}catch(e){if(voteAnimating||voteDragging||priorRevision!==revision)return;if([403,404].includes(e.status)){closed=true;page='gone';error=e.message;syncRoute(true);render(true)}else if(!snapshot){error=e.message;render(false)}}finally{polling=false}}
-function chooseDuration(k){if(busy||!Object.hasOwn(durations,k))return;duration=k;render(false);create()}
+async function poll(){if(busy||voteAnimating||voteDragging||polling||(!snapshot&&['create','setup','setupPlatforms','setupName'].includes(page))||!token||!roomId||closed)return;polling=true;const priorRevision=revision;try{const previous=snapshot,latest=await rpc('state');if(busy||voteAnimating||voteDragging||priorRevision!==revision)return;if(JSON.stringify(previous)!==JSON.stringify(latest)){const before=page;snapshot=latest;refreshPage(previous);const sameVote=before==='vote'&&page==='vote'&&JSON.stringify(previous?.me.votes)===JSON.stringify(latest.me.votes)&&JSON.stringify(previous?.movies)===JSON.stringify(latest.movies);if(page!=='pref'&&!sameVote)render(false)}}catch(e){if(voteAnimating||voteDragging||priorRevision!==revision)return;if([403,404].includes(e.status)){closed=true;page='gone';error=e.message;syncRoute(true);render(true)}else if(!snapshot){error=e.message;render(false)}}finally{polling=false}}
+function chooseDuration(k){if(busy||!Object.hasOwn(durations,k))return;duration=k;go('setupPlatforms')}
+function toggleProvider(k){
+ if(busy)return;
+ if(k==='all'){selectedProviders=['all'];render(false);return}
+ let next=selectedProviders.filter(x=>x!=='all');
+ if(next.includes(k))next=next.filter(x=>x!==k);
+ else next.push(k);
+ if(!next.length||next.length===specificPlatformKeys.length)next=['all'];
+ selectedProviders=next;
+ render(false);
+}
 async function fetchGeo(){
  if(testMode)return null;
  try{const r=await fetch('/api/geo',{signal:AbortSignal.timeout(1200)});return r.ok?await r.json():null}catch{return null}
 }
-async function create(){if(busy||!Object.hasOwn(durations,duration)||!watchMode||(watchMode==='group'&&!formName.trim()))return;roomId=roomId||crypto.randomUUID();token=token||makeToken();const geo=await fetchGeo();act('create',{name:watchMode==='solo'?'Tú':formName.trim(),duration,mode:watchMode,isTest:testMode,geo})}
+async function create(){if(busy||!Object.hasOwn(durations,duration)||!watchMode||(watchMode==='group'&&!formName.trim()))return;roomId=roomId||crypto.randomUUID();token=token||makeToken();const geo=await fetchGeo();act('create',{name:watchMode==='solo'?'Tú':formName.trim(),duration,mode:watchMode,providers:selectedProviders,isTest:testMode,geo})}
 function join(){if(!formName.trim())return;token=token||makeToken();act('join',{name:formName})}
 function edit(){step=0;go('pref')}
 const wantLimit=()=>snapshot?.wantLimit||3;
@@ -658,7 +680,7 @@ function draw(){if(busy||voteAnimating||voteDragging)return;if(document.querySel
 function confirmRestartToMode(){confirmBox('¿Cambiar preferencias?','Se borrará tu selección actual y volverás al inicio para elegir nuevamente.','restartToMode()')}
 async function restartToMode(){
  const prevRoom=roomId,prevToken=token;
- sharedDrawId=null;matchIndex=0;pickedFrom='matches';inviteCopied=false;watchMode=null;formName='';duration='';
+ sharedDrawId=null;matchIndex=0;pickedFrom='matches';inviteCopied=false;watchMode=null;formName='';duration='';selectedProviders=['all'];
  if(prevRoom)sessionStorage.removeItem(storeKey());
  roomId=null;token=null;snapshot=null;closed=false;localChoice=null;draft={want:[],avoid:[],year:null};step=0;
  go('create',true);
@@ -670,13 +692,14 @@ function soloNoMatchView(s){
  const avoidPills=(p.avoid||[]).map(g=>'<span class="pill pill-avoid">'+esc(g)+'</span>').join('');
  const yearText=p.year?'Desde '+p.year:'Sin preferencia';
  const durText=durations[s.duration]||'Sin preferencia';
+ const provList=(s.providers||['all']).map(k=>platformLabels[k]||k).join(', ');
  return '<div class="solo-empty-state">'+head('Parece que ninguna te convenció','Probaremos con otras películas usando tus mismas preferencias.')+
   '<section class="box prefs-summary" aria-label="Preferencias actuales">'+
   '<div class="prefs-summary-row"><div class="tiny">Quiero ver</div><div class="pills">'+wantPills+'</div></div>'+
   '<div class="divider"></div>'+
   '<div class="prefs-summary-row"><div class="tiny">Evitar</div><div class="pills">'+avoidPills+'</div></div>'+
   '<div class="divider"></div>'+
-  '<div class="row prefs-meta-row"><span class="tiny">Año: <b>'+esc(yearText)+'</b></span><span class="tiny">Duración: <b>'+esc(durText)+'</b></span></div>'+
+  '<div class="row prefs-meta-row"><span class="tiny">Año: <b>'+esc(yearText)+'</b></span><span class="tiny">Duración: <b>'+esc(durText)+'</b></span><span class="tiny">Plataformas: <b>'+esc(provList)+'</b></span></div>'+
   '</section></div>'+
   foot(btn(busy?'Buscando películas…':'Buscar otras películas',"act('again')",'primary')+btn('Cambiar preferencias','confirmRestartToMode()','secondary'));
 }
@@ -686,7 +709,7 @@ function emptyStateView(s){
  const desc=s.me.host?'No hubo coincidencias entre sus preferencias. Intentémoslo una vez más.':'No hubo coincidencias entre sus preferencias. Lo intentaremos una vez más.';
  return '<div class="empty-state">'+head(title,desc)+'<img class="empty-tv" src="/sin-senal.jpg" alt="Pantalla de televisor sin señal" width="1024" height="576"></div>'+foot((s.me.host?btn('Intentarlo de nuevo',"act('new_preferences')"):'<p class="hint">Esperando al anfitrión.</p>'));
 }
-function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'home()':page==='setupName'?'backToMode()':page==='setup'?(watchMode==='group'?'backToName()':'backToMode()'):page==='pref'?'step>0?(step--,render(true)):(snapshot.mode==="solo"?leave():go("lobby"))':page==='random'?(s?.me.host?'go("matches")':''):page==='preview'?'closePreview()':page==='picked'?(s?.me.host?'go(pickedFrom)':''):'';
+function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'home()':page==='setupName'?'backToMode()':page==='setup'?(watchMode==='group'?'backToName()':'backToMode()'):page==='setupPlatforms'?'go("setup")':page==='pref'?'step>0?(step--,render(true)):(snapshot.mode==="solo"?leave():go("lobby"))':page==='random'?(s?.me.host?'go("matches")':''):page==='preview'?'closePreview()':page==='picked'?(s?.me.host?'go(pickedFrom)':''):'';
  root.className='page-'+page+(page==='matches'&&s&&!s.matches.length?(s.mode==='solo'?' page-solo-empty':' page-empty'):'')+(back?' has-back':'')+(page==='pref'&&step<2?' page-genres':'')+(page==='pref'&&step===1?' pref-avoid':'')+(page==='pref'&&step===2?' page-year':'')+(page==='lobby'&&s?.mode!=='solo'?' group-lobby':'');
  root.innerHTML='<header><div class="logo"><i>'+brandIcon+'</i> Qué vemos</div>'+(isTestSession()?'<span class="tag test-tag">Prueba · sin métricas</span>':(s&&s.source==='demo'?'<span class="tag">Catálogo de prueba</span>':''))+(back?'<button class="icon" aria-label="Volver" '+(busy?'disabled':'')+' onclick="'+esc(back)+'">‹</button>':'')+'</header><main id="screen"></main>';
  const errorHtml=error?'<div class="error" role="alert">'+esc(error)+'</div>':'';
@@ -694,7 +717,8 @@ function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'h
  case 'home':html='<div class="home-hero" aria-hidden="true"><div class="home-fan">'+heroMovies.map((m,i)=>poster(m,'','hero',i===3?'high':Math.abs(i-3)>1?'low':'auto')).join('')+'</div></div><div class="intro"><h1>Que <em>elegir una película</em> no tome más tiempo que verla.</h1><p>Encuentra en segundos una película para ver.</p></div>'+foot(btn('Comenzar','go("create")')+'<p class="hint">¿Recibiste una invitación? Abre el enlace que te enviaron.</p>');break;
  case 'create':html='<h1 class="setup-heading">¿Cómo verás la película?</h1><div class="watch-options">'+[['solo','Solo yo',soloIcon],['group','En compañía',groupIcon]].map(([mode,label,icon])=>'<button class="watch-card '+(watchMode===mode?'active':'')+'" onclick="chooseWatchMode('+esc(JSON.stringify(mode))+')" aria-label="'+label+'"><span class="watch-icon">'+icon+'</span><span>'+label+'</span>'+(watchMode===mode?'<span class="genre-check">'+checkIcon+'</span>':'')+'</button>').join('')+'</div>';break;
  case 'setupName':html='<h1 class="setup-heading"><label for="name">¿Cómo te llamas?</label></h1><form id="nameForm" class="name-form" onsubmit="event.preventDefault();confirmName()"><input id="name" maxlength="24" autocomplete="given-name" enterkeyhint="next" placeholder="Ej. Rodrigo" value="'+esc(formName)+'" oninput="formName=this.value;document.querySelector(\'#nameBtn\').disabled=!this.value.trim()"></form>'+foot('<button id="nameBtn" type="submit" form="nameForm" class="primary" '+(!formName.trim()||busy?'disabled':'')+'>Continuar</button>');break;
- case 'setup':{const solo=watchMode==='solo';html='<h1 class="setup-heading">'+(solo?'¿Cuánto tiempo tienes para ver la película?':'¿Cuánto tiempo tienen para ver la película?')+'</h1><div class="stack">'+Object.entries(durations).map(([k,v])=>'<button class="option '+(duration===k?'active':'')+'" aria-pressed="'+(duration===k)+'" '+(busy?'disabled':'')+' onclick="chooseDuration(\''+k+'\')">'+v+'<span>'+(duration===k?'✓':'○')+'</span></button>').join('')+'</div>'+(busy?'<p class="hint" role="status">Preparando…</p>':'');break}
+ case 'setup':{const solo=watchMode==='solo';html='<h1 class="setup-heading">'+(solo?'¿Cuánto tiempo tienes para ver la película?':'¿Cuánto tiempo tienen para ver la película?')+'</h1><div class="stack">'+Object.entries(durations).map(([k,v])=>'<button class="option '+(duration===k?'active':'')+'" aria-pressed="'+(duration===k)+'" '+(busy?'disabled':'')+' onclick="chooseDuration(\''+k+'\')">'+v+'<span>'+(duration===k?'✓':'○')+'</span></button>').join('')+'</div>';break}
+ case 'setupPlatforms':{const solo=watchMode==='solo';html='<h1 class="setup-heading">'+(solo?'¿Dónde la quieres ver?':'¿Dónde la quieren ver?')+'</h1><div class="platform-grid">'+platformList.map(([k,label])=>{const on=selectedProviders.includes(k);return '<button type="button" class="platform-card '+(on?'active':'')+'" aria-pressed="'+on+'" '+(busy?'disabled':'')+' onclick="toggleProvider(\''+k+'\')"><span>'+esc(label)+'</span>'+(on?'<span class="genre-check">'+checkIcon+'</span>':'')+'</button>'}).join('')+'</div>'+foot('<button id="nameBtn" class="primary" '+(busy?'disabled':'')+' onclick="create()">'+(busy?'Preparando…':(solo?'Continuar':'Crear sala'))+'</button>');break}
  case 'join':html=head('Únete a la sala','Ingresa tu nombre para comenzar.')+'<label class="field">Tu nombre<input id="name" maxlength="24" placeholder="Ej. Rodrigo" value="'+esc(formName)+'" oninput="formName=this.value;document.querySelector(\'#nameBtn\').disabled=!this.value.trim()"></label>'+foot('<button id="nameBtn" class="primary" '+(!formName.trim()||busy?'disabled':'')+' onclick="join()">Unirme a la sala</button>');break;
  case 'lobby':if(s.mode==='solo'){html=head(s.me.confirmed?'Tus preferencias están listas':'Elige tus preferencias','')+foot(btn(s.me.confirmed?'Buscar películas':'Elegir mis preferencias',s.me.confirmed?'advance()':'edit()'));break}{const canAdvance=s.me.host&&s.me.confirmed&&s.people.filter(p=>p.confirmed).length>=2;const allReady=s.people.every(p=>p.confirmed);const showInvite=s.me.host&&s.round===0;html=(showInvite?invitationBlock():'')+'<section class="box lobby-details"><div class="row lobby-duration"><b>Duración:</b><span>'+esc(durations[s.duration])+'</span></div><div class="divider"></div><div class="row lobby-participants"><h2>Participantes:</h2><span class="tag">'+s.people.length+'/6</span></div>'+listPeople()+'</section>'+foot((!s.me.confirmed?btn('Elegir mis preferencias','edit()','primary'):'')+(canAdvance?btn(allReady?(busy?'Buscando películas…':'¡Veamos las películas!'):'Continuar con quienes terminaron','advance()',allReady?'primary':'secondary outline'):'')+(!s.me.host&&s.me.confirmed?'<p class="hint" role="status">'+(allReady?'¡Todo listo! Esperando que el anfitrión inicie la votación.':'Esperando que los demás terminen sus preferencias.')+'</p>':''));break}
  case 'pref':{const wl=wantLimit(),wlWord=wl===5?'5':'3',tt=['¿Qué te gustaría ver?','¿Qué no te gustaría ver?','¿Desde qué año?'],dd=['Elige entre 1 y '+wlWord+' géneros.','Elige entre 1 y 3 géneros que no quieres ver.','Elige el año mínimo de estreno.'];html='<div class="progress">'+[0,1,2].map(i=>'<i class="'+(i<=step?'on':'')+'"></i>').join('')+'</div>'+head(tt[step],dd[step],(step+1)+' de 3');if(step===0){html+=genreGrid(draft.want,orderedGenres(s.genreSeed||0),wl)+genreDock(draft.want,wl)}else if(step===1){const avoidChoices=genres.filter(g=>!draft.want.includes(g));html+=genreGrid(draft.avoid,avoidChoices,3)+genreDock(draft.avoid,3)}else{html+=yearPicker()+foot('<p class="hint final-preferences-hint">Después no podrás cambiar tus respuestas.</p>'+btn(busy?(s.mode==='solo'?'Buscando películas…':'Confirmando…'):'Guardar selección','finishPreferences()','primary',draft.year===null))}break}
@@ -720,7 +744,7 @@ window.addEventListener('popstate',()=>{
  const r=parseRoute();
  if(modal.firstChild)closeModal();
  if(!r.roomId){
-  if(snapshot&&['create','setup','setupName'].includes(page)){page='home';render(true);return}
+  if(snapshot&&['create','setup','setupPlatforms','setupName'].includes(page)){page='home';render(true);return}
   roomId=null;token=null;snapshot=null;closed=false;page='home';render(true);return;
  }
  if(r.roomId!==roomId){
