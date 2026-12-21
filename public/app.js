@@ -297,7 +297,8 @@ function updateMatchFan(){
    el.tabIndex=visible?0:-1;
  });
  document.querySelector('#match-title').textContent=selected.title;
- document.querySelector('#match-meta').textContent=selected.year+' · '+(selected.minutes?selected.minutes+' min':'Duración desconocida');
+ const mr=Number(selected.rating);
+ document.querySelector('#match-meta').innerHTML=esc(selected.year+' · '+(selected.minutes?selected.minutes+' min':'Duración desconocida'))+(Number.isFinite(mr)&&mr>0?' · <span class="match-rating" aria-label="Puntuación '+mr.toFixed(1)+' de 10">'+mr.toFixed(1)+'</span>':'');
 }
 function settleMatch(target){
  const fan=document.querySelector('#match-fan'),n=snapshot.matches.length;if(!fan||!n)return;
