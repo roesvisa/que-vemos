@@ -16,6 +16,7 @@ const SECTION_DEFS = [
   { id: 'peakHours', title: 'Horarios pico (Chile)', what: 'Distribución de salas creadas por hora del día en horario America/Santiago (00 a 23 h).', use: 'Te indica a qué hora se usa más la app para publicar novedades o hacer pruebas sin molestar.' },
   { id: 'peakDays', title: 'Días más activos', what: 'Cantidad de salas creadas según el día de la semana (Lun–Dom).', use: 'Ej.: confirma si el uso fuerte se concentra en viernes y sábado.' },
   { id: 'locations', title: 'Ciudad y país aproximado', what: 'Ubicación aproximada inferida desde cabeceras de red al crear la sala, sin GPS ni guardar la IP.', use: 'Te muestra en qué ciudades o países tiene más movimiento tu app.' },
+  { id: 'proximity', title: '¿Juntos o a distancia?', what: 'Compara si los miembros de una sala grupal comparten la misma red (hash temporal por sala) o están en distintas redes, ciudades o países. Nunca guarda la IP.', use: 'Te dice si la gente usa la app junta en el sillón o cada uno desde su casa (nota: Wi-Fi + 4G en casa se cuenta como «Distinta red · misma ciudad»). ' },
   { id: 'mode', title: 'Modo de uso', what: 'Compara cuántas salas se crean para ver solo versus en compañía.', use: 'Ej.: si la mayoría usa «En compañía», prioriza mejoras en invitaciones y sorteos.' },
   { id: 'final', title: 'Botón final pulsado', what: 'Cuenta cuántas veces se confirmó una película con «¡Veremos esta!» (grupo) o «¡Veré esta!» (solo).', use: 'Sirve para comparar conversiones finales entre ambos modos.' },
   { id: 'platformsSelected', title: 'Plataformas elegidas (formulario)', what: 'Qué plataformas de streaming marcan los usuarios al iniciar (o «Todas»).', use: 'Muestra qué catálogos usa más tu audiencia para priorizar filtros e integraciones.' },
@@ -143,6 +144,13 @@ function renderDashboard(data, key) {
     { name: 'Cayeron 2+ veces', count: rec.repeated },
     { name: 'Abandonaron', count: rec.abandoned }
   ];
+  const px = data.proximity || { same_network: 0, same_city: 0, different_city: 0, different_country: 0 };
+  const proximityBars = [
+    { name: 'Misma red (juntos)', count: px.same_network || 0 },
+    { name: 'Distinta red · misma ciudad', count: px.same_city || 0 },
+    { name: 'Distinta ciudad', count: px.different_city || 0 },
+    { name: 'Distinto país', count: px.different_country || 0 }
+  ];
   const durItems = data.durations.map(d => ({ name: durLabels[d.key] || d.key, count: d.count }));
   const updated = new Date(data.generatedAt).toLocaleString('es-CL');
 
@@ -155,6 +163,7 @@ function renderDashboard(data, key) {
     peakHours: sectionCard('peakHours', hourChart(data.peakHours)).replace('<section class="metrics-section">', '<section class="metrics-section span-full">'),
     peakDays: sectionCard('peakDays', bars(data.peakDays || [], 'cyan')),
     locations: sectionCard('locations', bars(data.locations || [], '')),
+    proximity: sectionCard('proximity', bars(proximityBars, 'cyan')),
     mode: sectionCard('mode', bars(modeBars, 'cyan')),
     final: sectionCard('final', bars(finalBars, '')),
     platformsSelected: sectionCard('platformsSelected', bars(data.platformsSelected || [], 'cyan')),

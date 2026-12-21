@@ -377,7 +377,7 @@ async function create(){
  const geo=await fetchGeo();
  act('create',{name:watchMode==='solo'?'Tú':formName.trim(),duration:nextDuration,mode:watchMode,mediaType,maxSeasons:nextMaxSeasons,providers:selectedProviders,isTest:testMode,geo});
 }
-function join(){if(!formName.trim())return;token=token||makeToken();act('join',{name:formName})}
+async function join(){if(!formName.trim())return;token=token||makeToken();const geo=await fetchGeo();act('join',{name:formName,geo})}
 function edit(){step=0;go('pref')}
 const wantLimit=()=>snapshot?.wantLimit||3;
 function orderedGenres(seed=0,base=genres){
