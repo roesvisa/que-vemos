@@ -379,12 +379,13 @@ input {width:100%;background:var(--panel);border:1px solid var(--line-control);b
 .watch-strip {position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:10px;width:100%;max-width:340px;flex:none}
 .watch-label {font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .watch-chips {display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-.watch-chip {display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 10px;border-radius:999px;background:rgba(16,22,38,.9);border:1px solid var(--line-control);color:var(--ink);font-size:12px;font-weight:600;text-decoration:none;transition:border-color .15s,background .15s}
-.watch-chip:hover,.watch-chip:focus-visible {border-color:var(--lime);background:rgba(212,255,0,.1)}
+.watch-chip {display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border-radius:999px;background:rgba(16,22,38,.9);border:1px solid var(--line-control);color:var(--ink);font-size:12px;font-weight:600;text-decoration:none;transition:border-color .15s,background .15s}
+.watch-chip:hover,.watch-chip:focus-visible {border-color:var(--accent);background:rgba(212,255,0,.1)}
 .watch-chip.is-direct {border-color:rgba(212,255,0,.55)}
 .watch-logo {width:18px;height:18px;border-radius:4px;object-fit:cover;flex:none}
-.actions a.btn.watch-cta {display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;padding:12px 18px;border-radius:999px;background:var(--lime);color:#090D16;font-weight:800;font-size:15px;text-decoration:none;border:0}
-.watch-cta-logo {width:20px;height:20px;border-radius:5px;object-fit:cover;flex:none}
+.actions a.btn.watch-cta {display:inline-flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:54px;padding:14px 18px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-family:var(--display);font-weight:800;font-size:15px;letter-spacing:.015em;text-decoration:none;border:0;box-shadow:0 0 24px rgba(212,255,0,.13)}
+.actions a.btn.watch-cta:hover,.actions a.btn.watch-cta:focus-visible {filter:brightness(1.04)}
+.watch-cta-logo {width:22px;height:22px;border-radius:5px;object-fit:cover;flex:none}
 @keyframes auraSpin {from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @keyframes auraPulse {0%,100%{opacity:.52;transform:scale(.96)}50%{opacity:.95;transform:scale(1.03)}}
 @media(prefers-reduced-motion:reduce){.final-card-aura,.final-card-aura::before{animation:none}}

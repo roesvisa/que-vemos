@@ -25,16 +25,19 @@ function watchStripHtml(s){
  if(watchState.key!==key)return '';
  const data=watchState.data;
  if(!data)return '';
- const providers=(data.providers||[]).filter(p=>p&&p.name);
+ const allProviders=(data.providers||[]).filter(p=>p&&p.name);
+ const primaryProvider=allProviders.find(p=>p.direct&&safeHttps(p.url));
+ const providers=primaryProvider?allProviders.filter(p=>p!==primaryProvider):allProviders;
  const fallback=safeHttps(data.fallbackUrl);
- if(!providers.length&&!fallback)return '';
+ if(!providers.length)return '';
+ const label=primaryProvider?'También en':'Disponible en';
  const chips=providers.map(p=>{
   const href=safeHttps(p.url)||fallback;
   const logo=safeHttps(p.logo);
   const inner=(logo?'<img class="watch-logo" src="'+esc(logo)+'" alt="" loading="lazy">':'')+'<span>'+esc(p.name)+'</span>';
   return href?'<a class="watch-chip'+(p.direct?' is-direct':'')+'" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+inner+'</a>':'<span class="watch-chip">'+inner+'</span>';
  }).join('');
- return '<div class="watch-strip" aria-label="Dónde ver"><span class="watch-label">Disponible en</span><div class="watch-chips">'+(chips||'')+'</div></div>';
+ return '<div class="watch-strip" aria-label="'+label+'"><span class="watch-label">'+label+'</span><div class="watch-chips">'+chips+'</div></div>';
 }
 function watchFootHtml(s){
  const m=s?.chosen;if(!m)return btn('Salir','home()');
