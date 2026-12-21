@@ -352,9 +352,9 @@ input {width:100%;background:var(--panel);border:1px solid var(--line-control);b
 .chosen-synopsis {font-size:14px;line-height:1.38;margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .chosen-more {padding:6px 4px;min-height:36px}
 .chosen-more[hidden] {display:none}
-.page-picked .actions,.page-preview .actions,.page-final .actions {flex:none;gap:7px;padding-top:10px}
-.page-picked .credits,.page-preview .credits,.page-final .credits {flex:none;margin-top:10px}
-.final-showcase {display:flex;flex:1;min-height:0;flex-direction:column;align-items:center}
+.page-picked .actions,.page-preview .actions,.page-final .actions {flex:none;gap:7px;padding-top:10px;position:relative;z-index:3}
+.page-picked .credits,.page-preview .credits,.page-final .credits {flex:none;margin-top:10px;position:relative;z-index:3}
+.final-showcase {display:flex;flex:1;min-height:0;flex-direction:column;align-items:center;position:relative;z-index:1}
 .final-showcase h1 {margin:2px 0 4px;flex:none}
 .final-showcase>p {margin:0 0 14px;text-align:center;font-size:14px;flex:none}
 .final-card-stage {position:relative;flex:1;min-height:0;width:100%;max-width:340px;display:grid;place-items:center;isolation:isolate;padding:4px}
