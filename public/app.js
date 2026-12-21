@@ -178,10 +178,19 @@ modal.addEventListener('keydown',e=>{
 function confirmBox(title,body,action){openModal('<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title"><h2 id="confirm-title">'+esc(title)+'</h2><p>'+esc(body)+'</p><div class="stack">'+btn('Confirmar','closeModal();'+action)+btn('Cancelar','closeModal()','secondary')+'</div></div></div>','.secondary')}
 function leave(){confirmBox(snapshot?.mode==='solo'?'¿Abandonar la selección?':snapshot?.me.host?'¿Cerrar la sala?':'¿Abandonar votación?',snapshot?.mode==='solo'?'Tus preferencias y votos dejarán de contar.':snapshot?.me.host?'La sala terminará para todas las personas.':'Tus respuestas y votos dejarán de contar.',"act('leave')")}
 function go(p,replace=false){if(voteAnimating&&snapshot?.draw)return;page=p;error='';syncRoute(replace);render(true)}
-function chooseWatchMode(mode){watchMode=mode;go(mode==='group'?'setupName':'setupMedia')}
+function chooseWatchMode(mode){
+ if(watchMode&&watchMode!==mode){mediaType=null;maxSeasons=10;duration='';selectedProviders=['all'];draft={want:[],avoid:[],year:null};step=0;if(roomId&&token&&snapshot?.mode==='solo'){const pr=roomId,pt=token;sessionStorage.removeItem(storeKey());roomId=null;token=null;snapshot=null;fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'leave',room:pr,token:pt})}).catch(()=>{})}}
+ watchMode=mode;
+ go(mode==='group'?'setupName':'setupMedia');
+}
 function confirmName(){if(!formName.trim()||busy)return;formName=formName.trim();go('setupMedia')}
 function maxSeasonsLabel(v){return v>=10?'Sin preferencia':v===1?'Solo 1 temporada':'Hasta '+v+' temporadas'}
-function chooseMediaType(type){mediaType=type;if(type==='tv'){duration='any';render(false)}else{duration='';go('setup')}}
+function chooseMediaType(type){
+ if(mediaType&&mediaType!==type){duration=type==='tv'?'any':'';maxSeasons=10;draft={want:[],avoid:[],year:null};step=0}
+ mediaType=type;
+ if(type==='tv'){duration='any';render(false)}
+ else{go('setup')}
+}
 function updateMaxSeasons(val){
  maxSeasons=Number(val);
  const label=document.querySelector('#seasons-label');
@@ -216,7 +225,25 @@ async function fetchGeo(){
  if(testMode)return null;
  try{const r=await fetch('/api/geo',{signal:AbortSignal.timeout(1200)});return r.ok?await r.json():null}catch{return null}
 }
-async function create(){if(busy||!mediaType||(mediaType!=='tv'&&!Object.hasOwn(durations,duration))||!watchMode||(watchMode==='group'&&!formName.trim()))return;roomId=roomId||crypto.randomUUID();token=token||makeToken();const geo=await fetchGeo();act('create',{name:watchMode==='solo'?'Tú':formName.trim(),duration:mediaType==='tv'?'any':duration,mode:watchMode,mediaType,maxSeasons:mediaType==='tv'&&maxSeasons<10?maxSeasons:0,providers:selectedProviders,isTest:testMode,geo})}
+async function create(){
+ if(busy||!mediaType||(mediaType!=='tv'&&!Object.hasOwn(durations,duration))||!watchMode||(watchMode==='group'&&!formName.trim()))return;
+ const nextMaxSeasons=mediaType==='tv'&&maxSeasons<10?maxSeasons:0;
+ const nextDuration=mediaType==='tv'?'any':duration;
+ if(watchMode==='solo'&&snapshot?.mode==='solo'&&snapshot.phase==='preferences'&&!snapshot.me.confirmed){
+  const sameMedia=(snapshot.mediaType||'movie')===mediaType;
+  const sameDur=snapshot.duration===nextDuration;
+  const sameSeasons=(snapshot.maxSeasons||0)===nextMaxSeasons;
+  const sameProvs=JSON.stringify(snapshot.providers||['all'])===JSON.stringify(selectedProviders);
+  if(sameMedia&&sameDur&&sameSeasons&&sameProvs){step=0;go('pref');return}
+  const pr=roomId,pt=token;
+  if(pr)sessionStorage.removeItem(storeKey());
+  roomId=null;token=null;snapshot=null;
+  if(pr&&pt)fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'leave',room:pr,token:pt})}).catch(()=>{});
+ }
+ roomId=roomId||crypto.randomUUID();token=token||makeToken();
+ const geo=await fetchGeo();
+ act('create',{name:watchMode==='solo'?'Tú':formName.trim(),duration:nextDuration,mode:watchMode,mediaType,maxSeasons:nextMaxSeasons,providers:selectedProviders,isTest:testMode,geo});
+}
 function join(){if(!formName.trim())return;token=token||makeToken();act('join',{name:formName})}
 function edit(){step=0;go('pref')}
 const wantLimit=()=>snapshot?.wantLimit||3;
@@ -741,7 +768,7 @@ function emptyStateView(s){
  const desc=s.me.host?'No hubo coincidencias entre sus preferencias. Intentémoslo una vez más.':'No hubo coincidencias entre sus preferencias. Lo intentaremos una vez más.';
  return '<div class="empty-state">'+head(title,desc)+'<img class="empty-tv" src="/sin-senal.jpg" alt="Pantalla de televisor sin señal" width="1024" height="576"></div>'+foot((s.me.host?btn('Intentarlo de nuevo',"act('new_preferences')"):'<p class="hint">Esperando al anfitrión.</p>'));
 }
-function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'home()':page==='setupName'?'backToMode()':page==='setupMedia'?(watchMode==='group'?'backToName()':'backToMode()'):page==='setup'?'go("setupMedia")':page==='setupPlatforms'?(mediaType==='tv'?'go("setupMedia")':'go("setup")'):page==='pref'?'step>0?(step--,render(true)):(snapshot.mode==="solo"?leave():go("lobby"))':page==='random'?(s?.me.host?'go("matches")':''):page==='preview'?'closePreview()':page==='picked'?(s?.me.host?'go(pickedFrom)':''):'';
+function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'home()':page==='setupName'?'backToMode()':page==='setupMedia'?(watchMode==='group'?'backToName()':'backToMode()'):page==='setup'?'go("setupMedia")':page==='setupPlatforms'?(mediaType==='tv'?'go("setupMedia")':'go("setup")'):page==='pref'?'step>0?(step--,render(true)):(snapshot.mode==="solo"?go("setupPlatforms"):go("lobby"))':page==='random'?(s?.me.host?'go("matches")':''):page==='preview'?'closePreview()':page==='picked'?(s?.me.host?'go(pickedFrom)':''):'';
  root.className='page-'+page+(page==='matches'&&s&&!s.matches.length?(s.mode==='solo'?' page-solo-empty':' page-empty'):'')+(back?' has-back':'')+(page==='pref'&&step<2?' page-genres':'')+(page==='pref'&&step===1?' pref-avoid':'')+(page==='pref'&&step===2?' page-year':'')+(page==='lobby'&&s?.mode!=='solo'?' group-lobby':'');
  root.innerHTML='<header><div class="logo"><i>'+brandIcon+'</i> Qué vemos</div>'+(isTestSession()?'<span class="tag test-tag">Prueba · sin métricas</span>':(s&&s.source==='demo'?'<span class="tag">Catálogo de prueba</span>':''))+(back?'<button class="icon" aria-label="Volver" '+(busy?'disabled':'')+' onclick="'+esc(back)+'">‹</button>':'')+'</header><main id="screen"></main>';
  const errorHtml=error?'<div class="error" role="alert">'+esc(error)+'</div>':'';
