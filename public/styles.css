@@ -397,6 +397,11 @@ input {width:100%;background:var(--panel);border:1px solid var(--line-control);b
 .tiebreak-title {font-size:13px;font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tiebreak-meta {font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .tiebreak-check {position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:900;font-size:14px;display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.45)}
+.matches-decision-row {display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.matches-links {display:flex;align-items:center;justify-content:center;gap:10px;margin-top:4px;color:var(--muted);font-size:13px;flex-wrap:wrap}
+.link-subtle {background:none;border:0;color:var(--muted);font-size:13px;font-weight:600;padding:8px 6px;min-height:36px;cursor:pointer;font-family:inherit;transition:color .15s}
+.link-subtle:hover:not(:disabled),.link-subtle:focus-visible:not(:disabled) {color:var(--ink)}
+.link-subtle:disabled {opacity:.5;cursor:default}
 @keyframes auraSpin {from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @keyframes auraPulse {0%,100%{opacity:.52;transform:scale(.96)}50%{opacity:.95;transform:scale(1.03)}}
 @media(prefers-reduced-motion:reduce){.final-card-aura,.final-card-aura::before{animation:none}}
