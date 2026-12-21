@@ -61,11 +61,29 @@ async function openDirectWatch(preferredKey=''){
  }
  if(page==='final')render(false);
 }
-function shareFinalWhatsapp(s){
- const m=s?.chosen;if(!m)return;
+async function shareFinalWhatsapp(s){
+ const m=s?.chosen;if(!m||!s.me?.host)return;
+ const key=s.id+':'+m.id;
+ const current=watchState.key===key?watchState.data:null;
+ let data=current;
+ if(!data?.directChecked){
+  watchState={...watchState,key,loading:true};
+  if(page==='final')render(false);
+  try{
+   data=await rpc('watch_direct');
+   watchState={key,loading:false,data};
+  }catch{
+   watchState={key,loading:false,data:current||{providers:[],fallbackUrl:null,hasDirect:false}};
+  }
+  if(page==='final')render(false);
+ }
+ const list=data?.providers||[];
+ const hit=list.find(p=>p.direct&&safeHttps(p.url));
+ const directUrl=safeHttps(hit?.url)||safeHttps(data?.fallbackUrl);
  const year=m.year?' ('+m.year+')':'';
- const link=location.origin+'/resultados/'+encodeURIComponent(s.id);
- const msg='Hoy vemos *'+m.title+'*'+year+' 🎬\n'+link;
+ const msg=directUrl
+  ?(hit?'Hoy vemos *'+m.title+'*'+year+' en '+hit.name+':\n'+directUrl:'Hoy vemos *'+m.title+'*'+year+':\n'+directUrl)
+  :'Hoy vemos *'+m.title+'*'+year;
  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer');
 }
 function watchStripHtml(s){
