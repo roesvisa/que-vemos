@@ -125,6 +125,8 @@ try{
  const wlState={chosen:{id:550,mediaType:'movie'},mediaType:'movie',watchRegion:'CL',providers:['netflix']};
  const withWm=await watchLinks(wlState,'mock-tmdb','mock-wm');
  assert.equal(withWm.hasDirect,true);
+ assert.equal(withWm.directChecked,true);
+ assert.equal(withWm.chosenId,'550');
  assert.equal(withWm.providers[0].key,'netflix');
  assert.equal(withWm.providers[0].direct,true);
  assert.equal(withWm.providers[0].url,'https://www.netflix.com/title/26004747');
@@ -132,6 +134,13 @@ try{
  assert.equal(withWm.providers[1].key,'disney');
  assert.equal(withWm.providers[1].direct,false);
  assert.equal(withWm.providers[1].url,null);
+ // Ultra-saving: when room already has watchLinks persisted, zero network calls are made.
+ const cachedFetch=globalThis.fetch;
+ globalThis.fetch=async()=>{throw Error('no debería llamar a red si ya está guardado en la sala')};
+ try{
+  const reused=await watchLinks({...wlState,watchLinks:withWm},'mock-tmdb','mock-wm');
+  assert.deepEqual(reused,withWm);
+ }finally{globalThis.fetch=cachedFetch}
  const withoutWm=await watchLinks(wlState,'mock-tmdb',undefined);
  assert.equal(withoutWm.hasDirect,false);
  assert.equal(withoutWm.fallbackUrl,'https://www.themoviedb.org/movie/550/watch?locale=CL');

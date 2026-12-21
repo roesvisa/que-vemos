@@ -369,13 +369,35 @@ async function fetchWatchmodeSources(isTv,tmdbId,region,apiKey){
   return out;
  }catch(e){console.error('watchmode error',e?.name);return []}
 }
-async function watchLinks(s,tmdbToken,watchmodeKey){
+async function resolveWatchProviders(s,tmdbToken){
  const m=s.chosen;
- if(!m)return {region:cleanCountry(s.watchRegion)||'CL',providers:[],fallbackUrl:null,hasDirect:false,source:'none'};
+ if(!m)return {chosenId:null,region:cleanCountry(s.watchRegion)||'CL',providers:[],fallbackUrl:null,hasDirect:false,directChecked:false,source:'none'};
  const isTv=(m.mediaType||s.mediaType)==='tv';
  const region=cleanCountry(s.watchRegion)||'CL';
  const numericId=Number(m.id);
- if(!Number.isInteger(numericId)||numericId<=0||!tmdbToken)return {region,providers:[],fallbackUrl:null,hasDirect:false,source:'demo'};
+ if(!Number.isInteger(numericId)||numericId<=0||!tmdbToken)return {chosenId:String(m.id),region,providers:[],fallbackUrl:null,hasDirect:false,directChecked:true,source:'demo'};
+ const tmdbRes=await tmdb((isTv?'tv/':'movie/')+numericId+'/watch/providers',{},tmdbToken).catch(()=>null);
+ const reg=tmdbRes?.results?.[region]||null;
+ const fallbackUrl=safeHttps(reg?.link);
+ const providers=[];const used=new Set();
+ for(const p of reg?.flatrate||[]){
+  const k=providerKey(p.provider_name);
+  if(!k||used.has(k))continue;
+  used.add(k);
+  providers.push({key:k,name:p.provider_name,logo:p.logo_path?'https://image.tmdb.org/t/p/w92'+p.logo_path:null,url:null,direct:false});
+ }
+ const selected=new Set(normalizeProviders(s.providers).filter(x=>x!=='all'));
+ providers.sort((a,b)=>(selected.has(b.key)?1:0)-(selected.has(a.key)?1:0));
+ return {chosenId:String(m.id),region,providers:providers.slice(0,5),fallbackUrl,hasDirect:false,directChecked:false,source:providers.length||fallbackUrl?'tmdb':'none'};
+}
+async function watchLinks(s,tmdbToken,watchmodeKey){
+ const m=s.chosen;
+ if(!m)return {chosenId:null,region:cleanCountry(s.watchRegion)||'CL',providers:[],fallbackUrl:null,hasDirect:false,directChecked:true,source:'none'};
+ if(s.watchLinks?.chosenId===String(m.id)&&s.watchLinks.directChecked)return s.watchLinks;
+ const isTv=(m.mediaType||s.mediaType)==='tv';
+ const region=cleanCountry(s.watchRegion)||'CL';
+ const numericId=Number(m.id);
+ if(!Number.isInteger(numericId)||numericId<=0||!tmdbToken)return {chosenId:String(m.id),region,providers:[],fallbackUrl:null,hasDirect:false,directChecked:true,source:'demo'};
  const cacheKey=(isTv?'tv':'movie')+':'+numericId+':'+region+':'+(watchmodeKey?'wm':'tm');
  const hit=watchCache.get(cacheKey);
  let base;
@@ -389,20 +411,13 @@ async function watchLinks(s,tmdbToken,watchmodeKey){
   const reg=tmdbRes?.results?.[region]||null;
   const fallbackUrl=safeHttps(reg?.link);
   const wmByKey=new Map(wmSources.map(x=>[x.key,x]));
-  const providers=[];
-  const used=new Set();
+  const providers=[];const used=new Set();
   for(const p of reg?.flatrate||[]){
    const k=providerKey(p.provider_name);
    if(!k||used.has(k))continue;
    used.add(k);
    const wm=wmByKey.get(k);
-   providers.push({
-    key:k,
-    name:p.provider_name,
-    logo:p.logo_path?'https://image.tmdb.org/t/p/w92'+p.logo_path:null,
-    url:wm?.url||null,
-    direct:!!wm?.url
-   });
+   providers.push({key:k,name:p.provider_name,logo:p.logo_path?'https://image.tmdb.org/t/p/w92'+p.logo_path:null,url:wm?.url||null,direct:!!wm?.url});
   }
   for(const wm of wmSources){
    if(used.has(wm.key))continue;
@@ -410,7 +425,7 @@ async function watchLinks(s,tmdbToken,watchmodeKey){
    providers.push({key:wm.key,name:wm.name,logo:null,url:wm.url,direct:true});
   }
   const hasDirect=providers.some(p=>p.direct);
-  base={region,providers,fallbackUrl,hasDirect,source:hasDirect?'watchmode':providers.length||fallbackUrl?'tmdb':'none'};
+  base={chosenId:String(m.id),region,providers,fallbackUrl,hasDirect,directChecked:true,source:hasDirect?'watchmode':providers.length||fallbackUrl?'tmdb':'none'};
   if(watchCache.size>500){for(const [k,v] of watchCache)if(Date.now()-v.at>=WATCH_CACHE_TTL)watchCache.delete(k)}
   watchCache.set(cacheKey,{at:Date.now(),data:base});
  }
@@ -421,7 +436,7 @@ async function watchLinks(s,tmdbToken,watchmodeKey){
   if(a.direct!==b.direct)return (b.direct?1:0)-(a.direct?1:0);
   return 0;
  });
- return {...base,providers:sorted.slice(0,5)};
+ return {...base,chosenId:String(m.id),providers:sorted.slice(0,5)};
 }
 async function handler(req){const origin=req.headers.get('origin');if(origin&&!allowedOrigins().includes(origin))return response({error:'Origen no autorizado.'},403,req);if(req.method==='OPTIONS')return new Response(null,{headers:corsHeaders(req)});if(req.method!=='POST')return response({error:'Método no permitido'},405,req);try{const contentLength=Number(req.headers.get('content-length'));if(Number.isFinite(contentLength)&&contentLength>MAX_BODY_BYTES)err('Solicitud demasiado grande.',413);const text=await req.text();if(new TextEncoder().encode(text).length>MAX_BODY_BYTES)err('Solicitud demasiado grande.',413);const b=JSON.parse(text),a=b.action;checkRateLimit(req,a);
  if(a==='admin_metrics'){const expected=Deno.env.get('ADMIN_METRICS_KEY');if(!expected)err('Clave de administrador no configurada.',503);if(!safeEqual(b.adminKey,expected))err('Clave incorrecta.',401);return response(await adminMetrics(),200,req)}
@@ -432,7 +447,7 @@ const p=person(b.name,key),isTest=b.isTest===true,geo=extractGeo(req,b),s={mode:
  if(!uuid(b.room))err('Invitación no válida.',404);
  for(let attempt=0;attempt<4;attempt++){const rows=await db('GET','?id=eq.'+b.room+'&select=*');const row=rows[0];if(!row||Date.parse(row.expires_at)<=Date.now())err('La sala ha caducado o fue cerrada.',404);const s=row.data;let p=s.people.find(q=>q.key===key);
  if(a==='join'){if(p)return response(view(s,p,row.id,row.expires_at),200,req);if(s.mode==='solo')err('Esta sesión es individual.',403);if(s.phase!=='preferences'||s.round!==0)err('La sala ya comenzó.',409);if(s.people.length>=6)err('La sala está completa.',409);if(!validName(b.name))err('Ingresa un nombre.');p=person(b.name,key);s.people.push(p)}
- else {if(!p)err('Ya no participas en esta sala.',403);if(a==='state')return response(view(s,p,row.id,row.expires_at),200,req);if(a==='watch_links')return response(await watchLinks(s,tmdbToken,Deno.env.get('WATCHMODE_API_KEY')),200,req);await mutate(s,p,a,b,tmdbToken)}
+ else {if(!p)err('Ya no participas en esta sala.',403);if(a==='state')return response(view(s,p,row.id,row.expires_at),200,req);if(a==='watch_providers'||a==='watch_links'){if(s.watchLinks?.chosenId===String(s.chosen?.id))return response(s.watchLinks,200,req);const wp=await resolveWatchProviders(s,tmdbToken);s.watchLinks=wp;const saved=await db('PATCH','?id=eq.'+row.id+'&version=eq.'+row.version,{version:row.version+1,data:s});return response(saved.length?wp:wp,200,req)}if(a==='watch_direct'){if(p.id!==s.host)err('Solo el anfitrión puede obtener el enlace directo.',403);if(s.phase!=='final'||!s.chosen)err('No hay película elegida.',409);if(s.watchLinks?.chosenId===String(s.chosen.id)&&s.watchLinks.directChecked)return response(s.watchLinks,200,req);const wl=await watchLinks(s,tmdbToken,Deno.env.get('WATCHMODE_API_KEY'));s.watchLinks=wl;await db('PATCH','?id=eq.'+row.id+'&version=eq.'+row.version,{version:row.version+1,data:s});return response(wl,200,req)}await mutate(s,p,a,b,tmdbToken)}
  if(s.phase==='closed'){const out=await db('PATCH','?id=eq.'+row.id+'&version=eq.'+row.version,{data:s,version:row.version+1,expires_at:new Date().toISOString()});if(out.length)return response({closed:true},200,req);continue}
  const out=await db('PATCH','?id=eq.'+row.id+'&version=eq.'+row.version,{version:row.version+1,data:s});if(out.length){if(a==='leave')return response({left:true},200,req);return response(view(s,p,row.id,row.expires_at),200,req)}}
  err('La sala cambió mientras respondías. Intenta nuevamente.',409)
