@@ -138,3 +138,87 @@ try{
  assert.equal(withoutWm.providers.length,2);
 }finally{globalThis.fetch=originalFetch}
 console.log('PASS: watchLinks combina Watchmode + logos TMDB, prioriza plataforma y filtra URLs inseguras.');
+
+// Tiebreak mini-vote test: unique winner, tie narrowing, privacy, and host-only start/cancel.
+const tbRoom=crypto.randomUUID(),tbHost='1'.repeat(64),tbGuest='2'.repeat(64);
+globalThis.fetch=async (url,req)=>{
+ const u=new URL(url);assert.equal(u.hostname,'db.example');
+ const id=u.searchParams.get('id')?.slice(3);const version=Number(u.searchParams.get('version')?.slice(3));
+ if(req.method==='GET')return Response.json(rooms.has(id)?[structuredClone(rooms.get(id))]:[]);
+ const body=JSON.parse(req.body);
+ if(req.method==='POST'){const row={...body,version:1,expires_at:new Date(Date.now()+3600000).toISOString()};rooms.set(body.id,row);return Response.json([row])}
+ if(req.method==='PATCH'){const row=rooms.get(id);if(row.version!==version)return Response.json([]);Object.assign(row,body);return Response.json([row])}
+ throw Error('bad method');
+};
+async function tbReq(action,token,payload={},status=200){const r=await handler(new Request('https://api.example',{method:'POST',body:JSON.stringify({action,token,room:tbRoom,...payload})}));const body=await r.json();assert.equal(r.status,status,JSON.stringify(body));return body}
+await tbReq('create',tbHost,{name:'A',duration:'120',mode:'group'});
+await tbReq('join',tbGuest,{name:'B'});
+await tbReq('confirm',tbHost,{prefs});
+await tbReq('confirm',tbGuest,{prefs});
+let tbS=await tbReq('advance',tbHost);
+for(const m of tbS.movies)await tbReq('vote',tbHost,{movie:m.id,yes:true});
+for(const m of tbS.movies)tbS=await tbReq('vote',tbGuest,{movie:m.id,yes:true});
+assert.equal(tbS.phase,'results');assert.ok(tbS.matches.length>=3);
+// Guest cannot start tiebreak
+await tbReq('tiebreak_start',tbGuest,{},403);
+// Host starts tiebreak, then cancels
+tbS=await tbReq('tiebreak_start',tbHost);assert.equal(tbS.tiebreak.active,true);
+tbS=await tbReq('tiebreak_cancel',tbHost);assert.equal(tbS.tiebreak,null);
+// Tie scenario: host picks match[0], guest picks match[1] -> narrows to 2 finalists
+tbS=await tbReq('tiebreak_start',tbHost);
+const m0=tbS.matches[0].id,m1=tbS.matches[1].id;
+await tbReq('tiebreak_vote',tbHost,{movie:m0});
+const gView=await tbReq('state',tbGuest);
+assert.equal(gView.tiebreak.votedCount,1);assert.equal(gView.tiebreak.myVote,null);
+tbS=await tbReq('tiebreak_vote',tbGuest,{movie:m1});
+assert.equal(tbS.tiebreak.active,false);assert.equal(tbS.tiebreak.tied,true);assert.equal(tbS.matches.length,2);
+assert.equal(tbS.chosen,null);
+// With only 2 matches left, tiebreak cannot start again (use coin)
+await tbReq('tiebreak_start',tbHost,{},403);
+await tbReq('close',tbHost);
+// Unique winner scenario
+const tbRoom2=crypto.randomUUID();
+async function tbReq2(action,token,payload={},status=200){const r=await handler(new Request('https://api.example',{method:'POST',body:JSON.stringify({action,token,room:tbRoom2,...payload})}));const body=await r.json();assert.equal(r.status,status,JSON.stringify(body));return body}
+await tbReq2('create',tbHost,{name:'A',duration:'120',mode:'group'});
+await tbReq2('join',tbGuest,{name:'B'});
+await tbReq2('confirm',tbHost,{prefs});
+await tbReq2('confirm',tbGuest,{prefs});
+let tbS2=await tbReq2('advance',tbHost);
+for(const m of tbS2.movies)await tbReq2('vote',tbHost,{movie:m.id,yes:true});
+for(const m of tbS2.movies)tbS2=await tbReq2('vote',tbGuest,{movie:m.id,yes:true});
+tbS2=await tbReq2('tiebreak_start',tbHost);
+const winId=tbS2.matches[0].id;
+await tbReq2('tiebreak_vote',tbHost,{movie:winId});
+tbS2=await tbReq2('tiebreak_vote',tbGuest,{movie:winId});
+assert.equal(tbS2.tiebreak.active,false);assert.equal(tbS2.tiebreak.tied,false);assert.equal(tbS2.chosen.id,winId);
+await tbReq2('close',tbHost);
+console.log('PASS: desempate votando (privacidad, cancelar, empate a 2 y ganador único).');
+
+// Majority fallback test (group of 3, no 100% match -> 2 of 3 majority available -> use_majority enables tiebreak/draw).
+const mjRoom=crypto.randomUUID(),mjH='3'.repeat(64),mjG1='4'.repeat(64),mjG2='5'.repeat(64);
+async function mjReq(action,token,payload={},status=200){const r=await handler(new Request('https://api.example',{method:'POST',body:JSON.stringify({action,token,room:mjRoom,...payload})}));const body=await r.json();assert.equal(r.status,status,JSON.stringify(body));return body}
+await mjReq('create',mjH,{name:'H',duration:'120',mode:'group'});
+await mjReq('join',mjG1,{name:'G1'});
+await mjReq('join',mjG2,{name:'G2'});
+await mjReq('confirm',mjH,{prefs});
+await mjReq('confirm',mjG1,{prefs});
+await mjReq('confirm',mjG2,{prefs});
+let mjS=await mjReq('advance',mjH);
+// First 3 movies get 2 of 3 yes votes (no 3/3 match); rest get 0 yes votes.
+for(const [i,m] of mjS.movies.entries()){
+ await mjReq('vote',mjH,{movie:m.id,yes:i<3});
+ await mjReq('vote',mjG1,{movie:m.id,yes:i<3});
+ mjS=await mjReq('vote',mjG2,{movie:m.id,yes:false});
+}
+assert.equal(mjS.phase,'results');assert.equal(mjS.matches.length,0);
+assert.deepEqual(mjS.majority,{count:2,total:3,optionsCount:3});
+await mjReq('use_majority',mjG1,{},403);
+mjS=await mjReq('use_majority',mjH);
+assert.equal(mjS.matches.length,3);
+assert.deepEqual(mjS.majorityUsed,{count:2,total:3});
+assert.equal(mjS.majority,null);
+// Can seamlessly start tiebreak on the 3 majority options
+mjS=await mjReq('tiebreak_start',mjH);
+assert.equal(mjS.tiebreak.active,true);
+await mjReq('close',mjH);
+console.log('PASS: mayoría en grupos de 3+ (sin 100% -> 2 de 3 -> uso por anfitrión y conexión con desempate).');

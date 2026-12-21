@@ -84,8 +84,37 @@ const minimumPeople=s=>s.mode==='solo'?1:2;
 function finalize(s){if(s.people.length<minimumPeople(s)){s.phase='insufficient';return}if(s.people.every(p=>allVoted(s,p))){s.phase='results';s.matches=matches(s);if(!s.matches.length&&s.mode!=='solo')s.emptyCount=(s.emptyCount||0)+1}}
 // One server-clock event per group draw; the ordinary result stays hidden until the reveal.
 const activeDraw=(s,now=Date.now())=>s.phase==='results'&&s.draw&&now<s.draw.revealAt?s.draw:null;
+function resolveTiebreak(s){
+ if(!s.tiebreak?.active)return;
+ if(!s.people.every(p=>Object.hasOwn(s.tiebreak.votes,p.id)))return;
+ const counts=new Map();
+ for(const m of s.matches)counts.set(String(m.id),0);
+ for(const p of s.people){const id=String(s.tiebreak.votes[p.id]);if(counts.has(id))counts.set(id,counts.get(id)+1)}
+ const max=Math.max(0,...counts.values());
+ const winners=s.matches.filter(m=>(counts.get(String(m.id))||0)===max);
+ if(winners.length===1){
+  s.chosen=winners[0];s.draw=null;s.lastPickSource='tiebreak';
+  s.tiebreak={active:false,tied:false,count:1};
+ }else{
+  s.matches=winners;s.chosen=null;s.draw=null;
+  s.tiebreak={active:false,tied:true,count:winners.length};
+ }
+}
+function computeMajority(s){
+ if(s.mode!=='group'||s.people.length<3||!s.movies.length)return null;
+ const minNeed=Math.max(2,Math.ceil(s.people.length/2));
+ let best=0;const counts=new Map();
+ for(const m of s.movies){
+  const c=s.people.reduce((n,p)=>n+(p.votes[String(m.id)]===true?1:0),0);
+  counts.set(String(m.id),c);
+  if(c>=minNeed&&c<s.people.length&&c>best)best=c;
+ }
+ if(!best)return null;
+ const movies=s.movies.filter(m=>counts.get(String(m.id))===best);
+ return movies.length?{count:best,total:s.people.length,movies}:null;
+}
 const wantLimitFor=s=>(s.emptyCount||0)>=1?5:3;
-function view(s,p,id,expires){const now=Date.now(),draw=activeDraw(s,now);return {id,expires,phase:s.phase,mode:s.mode==='solo'?'solo':'group',mediaType:s.mediaType==='tv'?'tv':'movie',maxSeasons:s.maxSeasons||0,isTest:!!s.isTest,duration:s.duration,providers:normalizeProviders(s.providers),source:s.source,round:s.round,emptyCount:s.emptyCount||0,wantLimit:wantLimitFor(s),genreSeed:s.genreSeed||0,people:s.people.map(q=>({id:q.id,name:q.name,confirmed:!!q.prefs,voted:allVoted(s,q),host:q.id===s.host})),me:{id:p.id,host:p.id===s.host,confirmed:!!p.prefs,prefs:p.prefs||null,votes:p.votes},movies:s.phase==='voting'?s.movies:[],matches:['results','final'].includes(s.phase)?s.matches:[],chosen:draw?null:s.chosen||null,draw:draw?{...draw,serverNow:now}:null}}
+function view(s,p,id,expires){const now=Date.now(),draw=activeDraw(s,now);const tb=s.tiebreak?{active:!!s.tiebreak.active,tied:!!s.tiebreak.tied,count:s.tiebreak.count||0,votedCount:s.tiebreak.votes?s.people.filter(q=>Object.hasOwn(s.tiebreak.votes,q.id)).length:0,totalCount:s.people.length,myVote:s.tiebreak.votes?(s.tiebreak.votes[p.id]??null):null}:null;const maj=s.phase==='results'&&!s.matches.length?computeMajority(s):null;return {id,expires,phase:s.phase,mode:s.mode==='solo'?'solo':'group',mediaType:s.mediaType==='tv'?'tv':'movie',maxSeasons:s.maxSeasons||0,isTest:!!s.isTest,duration:s.duration,providers:normalizeProviders(s.providers),source:s.source,round:s.round,emptyCount:s.emptyCount||0,wantLimit:wantLimitFor(s),genreSeed:s.genreSeed||0,people:s.people.map(q=>({id:q.id,name:q.name,confirmed:!!q.prefs,voted:allVoted(s,q),host:q.id===s.host})),me:{id:p.id,host:p.id===s.host,confirmed:!!p.prefs,prefs:p.prefs||null,votes:p.votes},movies:s.phase==='voting'?s.movies:[],matches:['results','final'].includes(s.phase)?s.matches:[],chosen:draw?null:s.chosen||null,draw:draw?{...draw,serverNow:now}:null,tiebreak:tb,majority:maj?{count:maj.count,total:maj.total,optionsCount:maj.movies.length}:null,majorityUsed:s.majorityUsed||null}}
 function uniform(n){const a=new Uint32Array(1),max=Math.floor(2**32/n)*n;do{crypto.getRandomValues(a)}while(a[0]>=max);return a[0]%n}
 const MAX_ROUNDS=10,CATALOG_COOLDOWN_MS=3000,MAX_BODY_BYTES=8000;
 const DEFAULT_ORIGINS=['https://que-vemos-peliculas.vercel.app','https://en-comun-peliculas.vercel.app','https://que-vemos-roesvisa.vercel.app','http://localhost:3000','http://127.0.0.1:3000'];
@@ -273,13 +302,17 @@ async function adminResetMetrics(){
  if(!r.ok){console.error('metrics reset status',r.status);err('No pudimos reiniciar las métricas.',503)}
  return {reset:true};
 }
-function resetRound(s,fromEmpty=false){s.phase='preferences';s.movies=[];s.matches=[];s.chosen=null;s.draw=null;s.seen=[];s.last=null;s.round++;if(fromEmpty){s.genreSeed=(s.genreSeed||0)+1}else{s.emptyCount=0;s.genreSeed=0}for(const p of s.people){p.prefs=null;p.votes={}}}
+function resetRound(s,fromEmpty=false){s.phase='preferences';s.movies=[];s.matches=[];s.chosen=null;s.draw=null;s.tiebreak=null;s.majorityUsed=null;s.seen=[];s.last=null;s.round++;if(fromEmpty){s.genreSeed=(s.genreSeed||0)+1}else{s.emptyCount=0;s.genreSeed=0}for(const p of s.people){p.prefs=null;p.votes={}}}
 async function mutate(s,p,a,b,token){const host=p.id===s.host;if(activeDraw(s)&&a!=='close'&&!(a==='leave'&&host))err('El sorteo está en curso.',409);if(a==='confirm'){if(s.phase!=='preferences'||p.prefs)err('Las respuestas ya están cerradas.',409);const wl=wantLimitFor(s);if(!validPrefs(b.prefs,wl))err('Selecciona entre 1 y '+wl+' géneros de interés, hasta 3 exclusiones y un año.');p.prefs=b.prefs;trackEvent({session_id:sid(s),event_type:'prefs_confirmed',mode:s.mode,duration:s.duration,want:b.prefs.want,avoid:b.prefs.avoid,year_min:b.prefs.year,round_num:s.round},s);if(s.mode==='solo')await mutate(s,p,'advance',{},token)}
- else if(a==='advance'||a==='again'){if(!host)err('Solo el anfitrión puede continuar.',403);if(a==='advance'){if(s.phase!=='preferences'||!p.prefs)err('Confirma tus respuestas primero.');const confirmed=s.people.filter(q=>q.prefs);if(confirmed.length<minimumPeople(s))err('Se necesitan al menos dos participantes confirmados.');s.people=confirmed}else{if(s.phase!=='results'&&s.phase!=='empty')err('No puedes comenzar otra ronda ahora.',409);if(s.lastCatalogAt&&Date.now()-s.lastCatalogAt<CATALOG_COOLDOWN_MS)err('Espera unos segundos antes de buscar otra ronda.',429)}if(s.round>=MAX_ROUNDS)err('Se alcanzó el límite de rondas para esta sala.',429);s.round++;s.lastCatalogAt=Date.now();const found=await catalog(s,token);s.source=found.source;s.movies=found.movies;s.seen.push(...s.movies.map(m=>m.id));s.matches=[];s.chosen=null;s.draw=null;s.last=null;for(const q of s.people)q.votes={};if(s.movies.length){s.phase='voting';trackEvent({session_id:sid(s),event_type:'round_started',mode:s.mode,duration:s.duration,people_count:s.people.length,round_num:s.round},s)}else{s.phase='empty';s.emptyCount=(s.emptyCount||0)+1;trackEvent({session_id:sid(s),event_type:'round_empty',mode:s.mode,duration:s.duration,people_count:s.people.length,round_num:s.round},s)}}
+ else if(a==='advance'||a==='again'){if(!host)err('Solo el anfitrión puede continuar.',403);if(a==='advance'){if(s.phase!=='preferences'||!p.prefs)err('Confirma tus respuestas primero.');const confirmed=s.people.filter(q=>q.prefs);if(confirmed.length<minimumPeople(s))err('Se necesitan al menos dos participantes confirmados.');s.people=confirmed}else{if(s.phase!=='results'&&s.phase!=='empty')err('No puedes comenzar otra ronda ahora.',409);if(s.lastCatalogAt&&Date.now()-s.lastCatalogAt<CATALOG_COOLDOWN_MS)err('Espera unos segundos antes de buscar otra ronda.',429)}if(s.round>=MAX_ROUNDS)err('Se alcanzó el límite de rondas para esta sala.',429);s.round++;s.lastCatalogAt=Date.now();const found=await catalog(s,token);s.source=found.source;s.movies=found.movies;s.seen.push(...s.movies.map(m=>m.id));s.matches=[];s.chosen=null;s.draw=null;s.tiebreak=null;s.majorityUsed=null;s.last=null;for(const q of s.people)q.votes={};if(s.movies.length){s.phase='voting';trackEvent({session_id:sid(s),event_type:'round_started',mode:s.mode,duration:s.duration,people_count:s.people.length,round_num:s.round},s)}else{s.phase='empty';s.emptyCount=(s.emptyCount||0)+1;trackEvent({session_id:sid(s),event_type:'round_empty',mode:s.mode,duration:s.duration,people_count:s.people.length,round_num:s.round},s)}}
  else if(a==='vote'){if(s.phase!=='voting'||typeof b.yes!=='boolean'||!s.movies.some(m=>String(m.id)===String(b.movie)))err('Voto inválido.',409);if(Object.hasOwn(p.votes,String(b.movie))){if(p.votes[b.movie]===b.yes)return;err('Este voto ya fue emitido.',409)}p.votes[b.movie]=b.yes;finalize(s);if(s.phase==='results')trackEvent({session_id:sid(s),event_type:'round_results',mode:s.mode,duration:s.duration,people_count:s.people.length,round_num:s.round,matches_count:s.matches.length},s)}
- else if(a==='leave'){if(host){s.phase='closed';s.people=[];return} s.people=s.people.filter(q=>q.id!==p.id);if(s.phase==='voting')finalize(s);else if(s.phase==='results'){if(s.people.length<minimumPeople(s))s.phase='insufficient';else{s.matches=matches(s);s.chosen=null;s.draw=null;s.last=null}}}
+ else if(a==='leave'){if(host){s.phase='closed';s.people=[];return} s.people=s.people.filter(q=>q.id!==p.id);if(s.phase==='voting')finalize(s);else if(s.phase==='results'){if(s.people.length<minimumPeople(s))s.phase='insufficient';else if(s.tiebreak?.active){delete s.tiebreak.votes[p.id];resolveTiebreak(s)}else{s.matches=matches(s);s.chosen=null;s.draw=null;s.tiebreak=null;s.majorityUsed=null;s.last=null}}}
+ else if(a==='use_majority'){if(!host||s.phase!=='results'||s.mode!=='group'||s.people.length<3||s.matches.length)err('No hay opciones de mayoría disponibles.',403);const maj=computeMajority(s);if(!maj)err('No hay opciones de mayoría disponibles.',409);s.matches=maj.movies;s.chosen=null;s.draw=null;s.tiebreak=null;s.majorityUsed={count:maj.count,total:maj.total}}
+ else if(a==='tiebreak_start'){if(!host||s.phase!=='results'||s.mode!=='group'||s.matches.length<3)err('No se puede iniciar el desempate ahora.',403);s.chosen=null;s.draw=null;s.tiebreak={active:true,tied:false,votes:{}}}
+ else if(a==='tiebreak_vote'){if(s.phase!=='results'||!s.tiebreak?.active||!s.matches.some(m=>String(m.id)===String(b.movie)))err('Voto de desempate inválido.',409);const mid=String(b.movie);if(Object.hasOwn(s.tiebreak.votes,p.id)){if(s.tiebreak.votes[p.id]===mid)return;err('Ya votaste en este desempate.',409)}s.tiebreak.votes[p.id]=mid;resolveTiebreak(s)}
+ else if(a==='tiebreak_cancel'){if(!host||s.phase!=='results'||!s.tiebreak?.active)err('Acción no disponible.',403);s.tiebreak=null}
  else if(a==='new_preferences'){if(!host||!['results','empty','insufficient'].includes(s.phase))err('Acción no disponible.',403);resetRound(s,s.phase==='empty'||(s.phase==='results'&&!s.matches.length))}
- else if(a==='draw'||a==='choose'){if(!host||s.phase!=='results')err('Solo el anfitrión puede elegir.',403);if(a==='choose'){const m=s.matches.find(m=>String(m.id)===String(b.movie));if(!m)err('Película no disponible.');s.chosen=m;s.draw=null;s.lastPickSource='direct'}else{if(s.matches.length<2)err('Se requieren al menos dos opciones.');const pool=s.matches.filter(m=>m.id!==s.last);s.chosen=pool[uniform(pool.length)];s.last=s.chosen.id;const drawKind=s.matches.length===2?'coin':'wheel';s.lastPickSource=drawKind;trackEvent({session_id:sid(s),event_type:'draw_used',mode:s.mode,matches_count:s.matches.length,draw_kind:drawKind},s);
+ else if(a==='draw'||a==='choose'){if(!host||s.phase!=='results')err('Solo el anfitrión puede elegir.',403);s.tiebreak=null;if(a==='choose'){const m=s.matches.find(m=>String(m.id)===String(b.movie));if(!m)err('Película no disponible.');s.chosen=m;s.draw=null;s.lastPickSource='direct'}else{if(s.matches.length<2)err('Se requieren al menos dos opciones.');const pool=s.matches.filter(m=>m.id!==s.last);s.chosen=pool[uniform(pool.length)];s.last=s.chosen.id;const drawKind=s.matches.length===2?'coin':'wheel';s.lastPickSource=drawKind;trackEvent({session_id:sid(s),event_type:'draw_used',mode:s.mode,matches_count:s.matches.length,draw_kind:drawKind},s);
    if(s.mode!=='solo'){
     const kind=drawKind,startAt=Date.now()+2200;
     const duration=kind==='coin'?17500/3:5000,pause=kind==='coin'?3000:1500;
@@ -287,7 +320,7 @@ async function mutate(s,p,a,b,token){const host=p.id===s.host;if(activeDraw(s)&&
     s.draw={id:crypto.randomUUID(),kind,startAt,stopAt:startAt+duration,revealAt:startAt+duration+pause+230,index:s.matches.findIndex(m=>m.id===s.chosen.id),direction:b.direction===-1?-1:1,angle,side:b.side===1?1:0};
    }
   }}
- else if(a==='final'){if(!host||s.phase!=='results')err('Elige una película primero.',403);if(b.movie!==undefined){const m=s.matches.find(x=>String(x.id)===String(b.movie));if(!m)err('Película no disponible.');s.chosen=m;s.draw=null;s.lastPickSource='direct'}if(!s.chosen)err('Elige una película primero.',403);s.phase='final';trackEvent({session_id:sid(s),event_type:'movie_final',mode:s.mode,duration:s.duration,people_count:s.people.length,round_num:s.round,picked_via:s.lastPickSource||'direct'},s)}
+ else if(a==='final'){if(!host||s.phase!=='results')err('Elige una película primero.',403);s.tiebreak=null;if(b.movie!==undefined){const m=s.matches.find(x=>String(x.id)===String(b.movie));if(!m)err('Película no disponible.');s.chosen=m;s.draw=null;s.lastPickSource='direct'}if(!s.chosen)err('Elige una película primero.',403);s.phase='final';trackEvent({session_id:sid(s),event_type:'movie_final',mode:s.mode,duration:s.duration,people_count:s.people.length,round_num:s.round,picked_via:s.lastPickSource||'direct'},s)}
  else if(a==='close'){if(!host)err('Solo el anfitrión puede cerrar la sala.',403);s.phase='closed';s.people=[]}
  else err('Acción desconocida.');
 }
