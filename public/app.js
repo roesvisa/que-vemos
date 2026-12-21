@@ -58,7 +58,7 @@ function syncRoute(replace=false){
  history[replace?'replaceState':'pushState'](null,'',target);
 }
 const initialRoute=parseRoute();
-let roomId=initialRoute.roomId,token=null,snapshot=null,page=roomId?'join':'home',draft={want:[],avoid:[],year:null},step=0,formName='',watchMode=null,mediaType='movie',duration='',selectedProviders=['all'],busy=false,error='',localChoice=null,closed=false,voteAnimating=false,voteDragging=false,revision=0,polling=false,inviteCopied=false,matchIndex=0,pickedFrom='matches';
+let roomId=initialRoute.roomId,token=null,snapshot=null,page=roomId?'join':'home',draft={want:[],avoid:[],year:null},step=0,formName='',watchMode=null,mediaType=null,duration='',selectedProviders=['all'],busy=false,error='',localChoice=null,closed=false,voteAnimating=false,voteDragging=false,revision=0,polling=false,inviteCopied=false,matchIndex=0,pickedFrom='matches';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const makeToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
 const storeKey=()=> 'en-comun:'+roomId;
@@ -180,7 +180,7 @@ function confirmName(){if(!formName.trim()||busy)return;formName=formName.trim()
 function chooseMediaType(type){mediaType=type;if(type==='tv'){duration='any';go('setupPlatforms')}else{duration='';go('setup')}}
 function backToName(){if(busy)return;roomId=null;token=null;go('setupName')}
 function backToMode(){if(busy)return;roomId=null;token=null;go('create')}
-function home(){sharedDrawId=null;matchIndex=0;pickedFrom='matches';inviteCopied=false;watchMode=null;mediaType='movie';formName='';duration='';selectedProviders=['all'];if(roomId)sessionStorage.removeItem(storeKey());roomId=null;token=null;snapshot=null;closed=false;localChoice=null;draft={want:[],avoid:[],year:null};step=0;go('home',true)}
+function home(){sharedDrawId=null;matchIndex=0;pickedFrom='matches';inviteCopied=false;watchMode=null;mediaType=null;formName='';duration='';selectedProviders=['all'];if(roomId)sessionStorage.removeItem(storeKey());roomId=null;token=null;snapshot=null;closed=false;localChoice=null;draft={want:[],avoid:[],year:null};step=0;go('home',true)}
 function refreshPage(old){if(!snapshot)return;const s=snapshot;if(old&&old.round!==s.round){matchIndex=0;pickedFrom='matches';draft={want:[],avoid:[],year:null};step=0;localChoice=null}if(s.phase==='preferences'){if(s.mode==='solo'&&!s.me.confirmed){if(page!=='pref')step=0;page='pref'}else if(page!=='pref'||s.me.confirmed)page='lobby'}else if(s.phase==='voting'){page=s.people.find(p=>p.id===s.me.id)?.voted?'voteWait':'vote'}else if(s.phase==='results'){if(s.draw){localChoice=null;pickedFrom='random';page='random';syncRoute(true);return}if(page==='preview'&&localChoice&&s.matches.some(m=>String(m.id)===String(localChoice.id))){syncRoute(true);return}if(!['random','picked','matches'].includes(page))page='matches';if(s.chosen&&(!old?.chosen||old.chosen.id!==s.chosen.id))page='picked';if(!s.chosen&&page==='picked')page='matches'}else{localChoice=null;page=s.phase};syncRoute(true)}
 async function rpc(action,data={}){if(!API)throw Error('Falta configurar la URL de Supabase en config.js.');const sent=Date.now();const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,room:roomId,token,...data})});let result;try{result=await r.json()}catch{throw Error('No pudimos conectar con el servicio.')}if(!r.ok){const e=Error(result.error||'No pudimos completar la solicitud.');e.status=r.status;throw e}if(result.draw)sharedClockOffset=result.draw.serverNow-(sent+Date.now())/2;return result}
 async function act(action,data={}){
@@ -205,7 +205,7 @@ async function fetchGeo(){
  if(testMode)return null;
  try{const r=await fetch('/api/geo',{signal:AbortSignal.timeout(1200)});return r.ok?await r.json():null}catch{return null}
 }
-async function create(){if(busy||(mediaType!=='tv'&&!Object.hasOwn(durations,duration))||!watchMode||(watchMode==='group'&&!formName.trim()))return;roomId=roomId||crypto.randomUUID();token=token||makeToken();const geo=await fetchGeo();act('create',{name:watchMode==='solo'?'Tú':formName.trim(),duration:mediaType==='tv'?'any':duration,mode:watchMode,mediaType,providers:selectedProviders,isTest:testMode,geo})}
+async function create(){if(busy||!mediaType||(mediaType!=='tv'&&!Object.hasOwn(durations,duration))||!watchMode||(watchMode==='group'&&!formName.trim()))return;roomId=roomId||crypto.randomUUID();token=token||makeToken();const geo=await fetchGeo();act('create',{name:watchMode==='solo'?'Tú':formName.trim(),duration:mediaType==='tv'?'any':duration,mode:watchMode,mediaType,providers:selectedProviders,isTest:testMode,geo})}
 function join(){if(!formName.trim())return;token=token||makeToken();act('join',{name:formName})}
 function edit(){step=0;go('pref')}
 const wantLimit=()=>snapshot?.wantLimit||3;
@@ -700,7 +700,7 @@ function draw(){if(busy||voteAnimating||voteDragging)return;if(document.querySel
 function confirmRestartToMode(){confirmBox('¿Cambiar preferencias?','Se borrará tu selección actual y volverás al inicio para elegir nuevamente.','restartToMode()')}
 async function restartToMode(){
  const prevRoom=roomId,prevToken=token;
- sharedDrawId=null;matchIndex=0;pickedFrom='matches';inviteCopied=false;watchMode=null;mediaType='movie';formName='';duration='';selectedProviders=['all'];
+ sharedDrawId=null;matchIndex=0;pickedFrom='matches';inviteCopied=false;watchMode=null;mediaType=null;formName='';duration='';selectedProviders=['all'];
  if(prevRoom)sessionStorage.removeItem(storeKey());
  roomId=null;token=null;snapshot=null;closed=false;localChoice=null;draft={want:[],avoid:[],year:null};step=0;
  go('create',true);
