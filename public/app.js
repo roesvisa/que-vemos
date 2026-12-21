@@ -835,10 +835,19 @@ function soloNoMatchView(s){
   foot(btn(busy?'Buscando '+noun+'…':'Buscar otras '+noun,"act('again')",'primary')+btn('Cambiar preferencias','confirmRestartToMode()','secondary'));
 }
 function emptyStateView(s){
- const solo=s.mode==='solo',count=s.emptyCount||1,maj=s.majority;
+ const solo=s.mode==='solo',count=s.emptyCount||1,maj=s.majority,canAgain=s.phase==='results';
  const title=count>=2?(solo?'No encontramos opciones todavía… ¿y si probamos de nuevo?':'Parece que hoy no están en sintonía… ¿y si probamos de nuevo?'):(solo?'No encontramos opciones con esa mezcla':'Parece que hoy todos tienen una idea diferente');
  const desc=maj?'No hubo acuerdo total, pero '+maj.count+' de '+maj.total+' coincidieron en '+maj.optionsCount+' '+(maj.optionsCount===1?'opción':'opciones')+'.':(s.me.host?'No hubo coincidencias entre sus preferencias. Intentémoslo una vez más.':'No hubo coincidencias entre sus preferencias. Lo intentaremos una vez más.');
- const actions=s.me.host?(maj?btn('Ver opciones de mayoría ('+maj.count+' de '+maj.total+')',"act('use_majority')",'primary')+btn('Intentarlo de nuevo',"act('new_preferences')",'secondary'):btn('Intentarlo de nuevo',"act('new_preferences')")):'<p class="hint">Esperando al anfitrión.</p>';
+ let actions='<p class="hint">Esperando al anfitrión.</p>';
+ if(s.me.host){
+  if(maj&&canAgain){
+   actions=btn('Ver opciones de mayoría ('+maj.count+' de '+maj.total+')',"act('use_majority')",'primary')+btn(busy?'Buscando…':'Ver más opciones',"act('again')",'secondary')+btn('Cambiar preferencias',"act('new_preferences')",'ghost');
+  }else if(canAgain){
+   actions=btn(busy?'Buscando…':'Ver más opciones',"act('again')",'primary')+btn('Cambiar preferencias',"act('new_preferences')",'secondary');
+  }else{
+   actions=btn('Intentarlo de nuevo',"act('new_preferences')");
+  }
+ }
  return '<div class="empty-state">'+head(title,desc)+'<img class="empty-tv" src="/sin-senal.jpg" alt="Pantalla de televisor sin señal" width="1024" height="576"></div>'+foot(actions);
 }
 function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'home()':page==='setupName'?'backToMode()':page==='setupMedia'?(watchMode==='group'?'backToName()':'backToMode()'):page==='setup'?'go("setupMedia")':page==='setupPlatforms'?(mediaType==='tv'?'go("setupMedia")':'go("setup")'):page==='pref'?'step>0?(step--,render(true)):(snapshot.mode==="solo"?go("setupPlatforms"):go("lobby"))':page==='random'?(s?.me.host?'go("matches")':''):page==='preview'?'closePreview()':page==='picked'?(s?.me.host?'go(pickedFrom)':''):'';
