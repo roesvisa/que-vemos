@@ -173,8 +173,10 @@ assert.equal(gView.tiebreak.votedCount,1);assert.equal(gView.tiebreak.myVote,nul
 tbS=await tbReq('tiebreak_vote',tbGuest,{movie:m1});
 assert.equal(tbS.tiebreak.active,false);assert.equal(tbS.tiebreak.tied,true);assert.equal(tbS.matches.length,2);
 assert.equal(tbS.chosen,null);
-// With only 2 matches left, tiebreak cannot start again (use coin)
-await tbReq('tiebreak_start',tbHost,{},403);
+// With 2 matches left, tiebreak can still run again (and UI promotes Al azar as primary)
+tbS=await tbReq('tiebreak_start',tbHost);
+assert.equal(tbS.tiebreak.active,true);
+await tbReq('tiebreak_cancel',tbHost);
 await tbReq('close',tbHost);
 // Unique winner scenario
 const tbRoom2=crypto.randomUUID();
