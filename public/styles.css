@@ -186,6 +186,10 @@ input {width:100%;background:var(--panel);border:1px solid var(--line-control);b
 .match-caption h2 {font-size:clamp(18px,5.5vw,24px);margin:0 0 4px;text-wrap:balance}
 .match-caption p {font-size:13px;margin:0;color:var(--muted)}
 .match-rating {color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
+.status-badge {display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.03em;vertical-align:middle;margin-left:6px;border:1px solid}
+.status-ended {color:#00D4DE;border-color:rgba(0,212,222,.55);background:rgba(0,212,222,.12)}
+.status-airing {color:var(--accent);border-color:rgba(212,255,0,.55);background:rgba(212,255,0,.1)}
+.status-canceled {color:var(--danger);border-color:rgba(255,46,147,.6);background:rgba(255,46,147,.12)}
 @media(max-height:760px){.page-matches .match-fan{height:clamp(160px,36dvh,260px)}.page-matches .credits{margin-top:10px}.page-matches .actions{gap:6px}.page-matches .match-caption{min-height:56px}}
 .random-art {height:245px;display:grid;place-items:center;position:relative;margin:15px 0;background:var(--glow-lime)}
 .die {width:130px;height:130px;display:grid;place-items:center;font-size:52px;font-weight:800}
@@ -259,10 +263,10 @@ input {width:100%;background:var(--panel);border:1px solid var(--line-control);b
 @media(prefers-reduced-motion:reduce) {*{animation:none!important;transition:none!important}}
 
 /* Creación de sesión: selección de compañía y duración */
-.page-create header,.page-setup header,.page-setupPlatforms header,.page-setupName header,.page-pref header {position:relative;justify-content:center;min-height:48px;margin-bottom:40px}
-.page-create header .logo,.page-setup header .logo,.page-setupPlatforms header .logo,.page-setupName header .logo,.page-pref header .logo {font-size:26px;gap:11px}
-.page-create header .logo i,.page-setup header .logo i,.page-setupPlatforms header .logo i,.page-setupName header .logo i,.page-pref header .logo i {width:42px;height:34px}
-.page-create header .icon,.page-setup header .icon,.page-setupPlatforms header .icon,.page-setupName header .icon,.page-pref header .icon {position:absolute;left:0;top:50%;transform:translateY(-50%);display:grid;place-items:center}
+.page-create header,.page-setupMedia header,.page-setup header,.page-setupPlatforms header,.page-setupName header,.page-pref header {position:relative;justify-content:center;min-height:48px;margin-bottom:40px}
+.page-create header .logo,.page-setupMedia header .logo,.page-setup header .logo,.page-setupPlatforms header .logo,.page-setupName header .logo,.page-pref header .logo {font-size:26px;gap:11px}
+.page-create header .logo i,.page-setupMedia header .logo i,.page-setup header .logo i,.page-setupPlatforms header .logo i,.page-setupName header .logo i,.page-pref header .logo i {width:42px;height:34px}
+.page-create header .icon,.page-setupMedia header .icon,.page-setup header .icon,.page-setupPlatforms header .icon,.page-setupName header .icon,.page-pref header .icon {position:absolute;left:0;top:50%;transform:translateY(-50%);display:grid;place-items:center}
 .setup-heading {margin:4px 0 26px}
 .watch-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .watch-card {position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;min-height:172px;min-width:0;padding:18px 8px;background:var(--panel);border:1px solid var(--line-control);border-radius:24px;font-family:var(--display);font-size:clamp(16px,4.7vw,23px);font-weight:800;transition:background .15s,border-color .15s}
