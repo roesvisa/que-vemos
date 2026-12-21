@@ -293,6 +293,103 @@ async function mutate(s,p,a,b,token){const host=p.id===s.host;if(activeDraw(s)&&
 }
 function dbConfig(){const url=Deno.env.get('SUPABASE_URL'),key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');if(!url||!key)err('Servicio no configurado.',503);return {url,key}}
 async function db(method,query,body){const {url,key}=dbConfig();const r=await fetch(url+'/rest/v1/movie_rooms'+query,{method,headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json',Prefer:'return=representation'},body:body?JSON.stringify(body):undefined});if(!r.ok){console.error('database status',r.status);err('Error de almacenamiento. Intenta nuevamente.',503)}return method==='DELETE'?null:await r.json()}
+const watchCache=new Map();
+const WATCH_CACHE_TTL=24*60*60*1000;
+const safeHttps=u=>{try{const p=new URL(String(u||''));return p.protocol==='https:'?p.href:null}catch{return null}};
+function providerKey(name){
+ const n=String(name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ if(n.includes('netflix'))return 'netflix';
+ if(n.includes('prime')||n.includes('amazon'))return 'prime';
+ if(n.includes('disney'))return 'disney';
+ if(n.includes('crunchyroll'))return 'crunchyroll';
+ if(n.includes('paramount'))return 'paramount';
+ if(n.includes('apple'))return 'apple';
+ if(n==='max'||n.includes('hbo max')||n.startsWith('max '))return 'max';
+ return n.replace(/[^a-z0-9]+/g,' ').trim();
+}
+async function fetchWatchmodeSources(isTv,tmdbId,region,apiKey){
+ if(!apiKey)return [];
+ try{
+  const field=isTv?'tmdb_tv_id':'tmdb_movie_id';
+  const wmHeaders={'X-API-Key':apiKey};
+  const sUrl='https://api.watchmode.com/v1/search/?search_field='+field+'&search_value='+encodeURIComponent(String(tmdbId));
+  const sr=await fetch(sUrl,{headers:wmHeaders,signal:AbortSignal.timeout(7000)});
+  if(!sr.ok)return [];
+  const sData=await sr.json();
+  const wmId=sData?.title_results?.[0]?.id;
+  if(!wmId)return [];
+  const srcUrl='https://api.watchmode.com/v1/title/'+encodeURIComponent(String(wmId))+'/sources/?regions='+encodeURIComponent(region);
+  const r=await fetch(srcUrl,{headers:wmHeaders,signal:AbortSignal.timeout(7000)});
+  if(!r.ok)return [];
+  const list=await r.json();
+  if(!Array.isArray(list))return [];
+  const seen=new Set(),out=[];
+  for(const item of list){
+   if(item?.type!=='sub')continue;
+   const url=safeHttps(item.web_url);
+   if(!url)continue;
+   const k=providerKey(item.name);
+   if(!k||seen.has(k))continue;
+   seen.add(k);
+   out.push({key:k,name:String(item.name||'').trim(),url});
+  }
+  return out;
+ }catch(e){console.error('watchmode error',e?.name);return []}
+}
+async function watchLinks(s,tmdbToken,watchmodeKey){
+ const m=s.chosen;
+ if(!m)return {region:cleanCountry(s.watchRegion)||'CL',providers:[],fallbackUrl:null,hasDirect:false,source:'none'};
+ const isTv=(m.mediaType||s.mediaType)==='tv';
+ const region=cleanCountry(s.watchRegion)||'CL';
+ const numericId=Number(m.id);
+ if(!Number.isInteger(numericId)||numericId<=0||!tmdbToken)return {region,providers:[],fallbackUrl:null,hasDirect:false,source:'demo'};
+ const cacheKey=(isTv?'tv':'movie')+':'+numericId+':'+region+':'+(watchmodeKey?'wm':'tm');
+ const hit=watchCache.get(cacheKey);
+ let base;
+ if(hit&&Date.now()-hit.at<WATCH_CACHE_TTL){
+  base=hit.data;
+ }else{
+  const [tmdbRes,wmSources]=await Promise.all([
+   tmdb((isTv?'tv/':'movie/')+numericId+'/watch/providers',{},tmdbToken).catch(()=>null),
+   fetchWatchmodeSources(isTv,numericId,region,watchmodeKey)
+  ]);
+  const reg=tmdbRes?.results?.[region]||null;
+  const fallbackUrl=safeHttps(reg?.link);
+  const wmByKey=new Map(wmSources.map(x=>[x.key,x]));
+  const providers=[];
+  const used=new Set();
+  for(const p of reg?.flatrate||[]){
+   const k=providerKey(p.provider_name);
+   if(!k||used.has(k))continue;
+   used.add(k);
+   const wm=wmByKey.get(k);
+   providers.push({
+    key:k,
+    name:p.provider_name,
+    logo:p.logo_path?'https://image.tmdb.org/t/p/w92'+p.logo_path:null,
+    url:wm?.url||null,
+    direct:!!wm?.url
+   });
+  }
+  for(const wm of wmSources){
+   if(used.has(wm.key))continue;
+   used.add(wm.key);
+   providers.push({key:wm.key,name:wm.name,logo:null,url:wm.url,direct:true});
+  }
+  const hasDirect=providers.some(p=>p.direct);
+  base={region,providers,fallbackUrl,hasDirect,source:hasDirect?'watchmode':providers.length||fallbackUrl?'tmdb':'none'};
+  if(watchCache.size>500){for(const [k,v] of watchCache)if(Date.now()-v.at>=WATCH_CACHE_TTL)watchCache.delete(k)}
+  watchCache.set(cacheKey,{at:Date.now(),data:base});
+ }
+ const selected=new Set(normalizeProviders(s.providers).filter(x=>x!=='all'));
+ const sorted=[...base.providers].sort((a,b)=>{
+  const aSel=selected.has(a.key)?1:0,bSel=selected.has(b.key)?1:0;
+  if(aSel!==bSel)return bSel-aSel;
+  if(a.direct!==b.direct)return (b.direct?1:0)-(a.direct?1:0);
+  return 0;
+ });
+ return {...base,providers:sorted.slice(0,5)};
+}
 async function handler(req){const origin=req.headers.get('origin');if(origin&&!allowedOrigins().includes(origin))return response({error:'Origen no autorizado.'},403,req);if(req.method==='OPTIONS')return new Response(null,{headers:corsHeaders(req)});if(req.method!=='POST')return response({error:'Método no permitido'},405,req);try{const contentLength=Number(req.headers.get('content-length'));if(Number.isFinite(contentLength)&&contentLength>MAX_BODY_BYTES)err('Solicitud demasiado grande.',413);const text=await req.text();if(new TextEncoder().encode(text).length>MAX_BODY_BYTES)err('Solicitud demasiado grande.',413);const b=JSON.parse(text),a=b.action;checkRateLimit(req,a);
  if(a==='admin_metrics'){const expected=Deno.env.get('ADMIN_METRICS_KEY');if(!expected)err('Clave de administrador no configurada.',503);if(!safeEqual(b.adminKey,expected))err('Clave incorrecta.',401);return response(await adminMetrics(),200,req)}
  if(a==='admin_reset_metrics'){const expected=Deno.env.get('ADMIN_METRICS_KEY');if(!expected)err('Clave de administrador no configurada.',503);if(!safeEqual(b.adminKey,expected))err('Clave incorrecta.',401);return response(await adminResetMetrics(),200,req)}
@@ -302,10 +399,10 @@ const p=person(b.name,key),isTest=b.isTest===true,geo=extractGeo(req,b),s={mode:
  if(!uuid(b.room))err('Invitación no válida.',404);
  for(let attempt=0;attempt<4;attempt++){const rows=await db('GET','?id=eq.'+b.room+'&select=*');const row=rows[0];if(!row||Date.parse(row.expires_at)<=Date.now())err('La sala ha caducado o fue cerrada.',404);const s=row.data;let p=s.people.find(q=>q.key===key);
  if(a==='join'){if(p)return response(view(s,p,row.id,row.expires_at),200,req);if(s.mode==='solo')err('Esta sesión es individual.',403);if(s.phase!=='preferences'||s.round!==0)err('La sala ya comenzó.',409);if(s.people.length>=6)err('La sala está completa.',409);if(!validName(b.name))err('Ingresa un nombre.');p=person(b.name,key);s.people.push(p)}
- else {if(!p)err('Ya no participas en esta sala.',403);if(a==='state')return response(view(s,p,row.id,row.expires_at),200,req);await mutate(s,p,a,b,tmdbToken)}
+ else {if(!p)err('Ya no participas en esta sala.',403);if(a==='state')return response(view(s,p,row.id,row.expires_at),200,req);if(a==='watch_links')return response(await watchLinks(s,tmdbToken,Deno.env.get('WATCHMODE_API_KEY')),200,req);await mutate(s,p,a,b,tmdbToken)}
  if(s.phase==='closed'){const out=await db('PATCH','?id=eq.'+row.id+'&version=eq.'+row.version,{data:s,version:row.version+1,expires_at:new Date().toISOString()});if(out.length)return response({closed:true},200,req);continue}
  const out=await db('PATCH','?id=eq.'+row.id+'&version=eq.'+row.version,{version:row.version+1,data:s});if(out.length){if(a==='leave')return response({left:true},200,req);return response(view(s,p,row.id,row.expires_at),200,req)}}
  err('La sala cambió mientras respondías. Intenta nuevamente.',409)
  }catch(e){if(!e.status)console.error('request failure',e.name);return response({error:e.status?e.message:'No pudimos completar la solicitud.'},e.status||400,req)}}
 if(typeof Deno!=='undefined')Deno.serve(handler);
-export {eligible,rank,validPrefs,catalog,mutate,view,handler};
+export {eligible,rank,validPrefs,catalog,mutate,view,handler,watchLinks};

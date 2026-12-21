@@ -2,7 +2,55 @@ const API = window.EN_COMUN_SUPABASE_URL ? window.EN_COMUN_SUPABASE_URL.replace(
 const genres=['Acción','Aventura','Animación','Comedia','Crimen','Documental','Drama','Fantasía','Historia','Terror','Música','Misterio','Romance','Ciencia ficción','Suspenso','Bélica','Western','Familia'];
 const durations={90:'Hasta 1 h 30 min',120:'Hasta 2 horas',long:'Más de 2 horas',any:'Sin preferencia'};
 const root=document.querySelector('#app'),modal=document.querySelector('#modal');
-let sharedClockOffset=0,sharedDrawId=null;
+let sharedClockOffset=0,sharedDrawId=null,watchState={key:null,loading:false,data:null};
+function safeHttps(u){try{const p=new URL(String(u||''));return p.protocol==='https:'?p.href:''}catch{return ''}}
+async function loadWatchLinks(s){
+ const m=s?.chosen;if(!m||!roomId||!token)return;
+ const key=s.id+':'+m.id;
+ if(watchState.key===key&&(watchState.loading||watchState.data))return;
+ watchState={key,loading:true,data:null};
+ try{
+  const data=await rpc('watch_links');
+  if(watchState.key!==key)return;
+  watchState={key,loading:false,data};
+  if(page==='final')render(false);
+ }catch{
+  if(watchState.key!==key)return;
+  watchState={key,loading:false,data:{providers:[],fallbackUrl:null,hasDirect:false}};
+ }
+}
+function watchStripHtml(s){
+ const m=s?.chosen;if(!m)return '';
+ const key=s.id+':'+m.id;
+ if(watchState.key!==key)return '';
+ const data=watchState.data;
+ if(!data)return '';
+ const providers=(data.providers||[]).filter(p=>p&&p.name);
+ const fallback=safeHttps(data.fallbackUrl);
+ if(!providers.length&&!fallback)return '';
+ const chips=providers.map(p=>{
+  const href=safeHttps(p.url)||fallback;
+  const logo=safeHttps(p.logo);
+  const inner=(logo?'<img class="watch-logo" src="'+esc(logo)+'" alt="" loading="lazy">':'')+'<span>'+esc(p.name)+'</span>';
+  return href?'<a class="watch-chip'+(p.direct?' is-direct':'')+'" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+inner+'</a>':'<span class="watch-chip">'+inner+'</span>';
+ }).join('');
+ return '<div class="watch-strip" aria-label="Dónde ver"><span class="watch-label">Disponible en</span><div class="watch-chips">'+(chips||'')+'</div></div>';
+}
+function watchFootHtml(s){
+ const m=s?.chosen;if(!m)return btn('Salir','home()');
+ const key=s.id+':'+m.id;
+ const data=watchState.key===key?watchState.data:null;
+ const primaryProvider=data?.providers?.find(p=>p.direct&&safeHttps(p.url));
+ const fallback=safeHttps(data?.fallbackUrl);
+ if(primaryProvider){
+  const logo=safeHttps(primaryProvider.logo);
+  return '<a class="btn primary watch-cta" href="'+esc(safeHttps(primaryProvider.url))+'" target="_blank" rel="noopener noreferrer">'+(logo?'<img class="watch-cta-logo" src="'+esc(logo)+'" alt="">':'')+'<span>Ver en '+esc(primaryProvider.name)+'</span></a>'+btn('Salir','home()','secondary');
+ }
+ if(fallback){
+  return '<a class="btn primary watch-cta" href="'+esc(fallback)+'" target="_blank" rel="noopener noreferrer"><span>Dónde verla</span></a>'+btn('Salir','home()','secondary');
+ }
+ return btn('Salir','home()');
+}
 const ROUTE_PAT=/^\/(sala|preferencias|votacion|resultados)\/([^/]+)\/?$/;
 function parseRoute(pathname=location.pathname,search=location.search){
  const m=pathname.match(ROUTE_PAT);
@@ -200,7 +248,7 @@ function updateMaxSeasons(val){
 }
 function backToName(){if(busy)return;roomId=null;token=null;go('setupName')}
 function backToMode(){if(busy)return;roomId=null;token=null;go('create')}
-function home(){sharedDrawId=null;matchIndex=0;pickedFrom='matches';inviteCopied=false;watchMode=null;mediaType=null;maxSeasons=10;formName='';duration='';selectedProviders=['all'];if(roomId)sessionStorage.removeItem(storeKey());roomId=null;token=null;snapshot=null;closed=false;localChoice=null;draft={want:[],avoid:[],year:null};step=0;go('home',true)}
+function home(){sharedDrawId=null;watchState={key:null,loading:false,data:null};matchIndex=0;pickedFrom='matches';inviteCopied=false;watchMode=null;mediaType=null;maxSeasons=10;formName='';duration='';selectedProviders=['all'];if(roomId)sessionStorage.removeItem(storeKey());roomId=null;token=null;snapshot=null;closed=false;localChoice=null;draft={want:[],avoid:[],year:null};step=0;go('home',true)}
 function refreshPage(old){if(!snapshot)return;const s=snapshot;if(old&&old.round!==s.round){matchIndex=0;pickedFrom='matches';draft={want:[],avoid:[],year:null};step=0;localChoice=null}if(s.phase==='preferences'){if(s.mode==='solo'&&!s.me.confirmed){if(page!=='pref')step=0;page='pref'}else if(page!=='pref'||s.me.confirmed)page='lobby'}else if(s.phase==='voting'){page=s.people.find(p=>p.id===s.me.id)?.voted?'voteWait':'vote'}else if(s.phase==='results'){if(s.draw){localChoice=null;pickedFrom='random';page='random';syncRoute(true);return}if(page==='preview'&&localChoice&&s.matches.some(m=>String(m.id)===String(localChoice.id))){syncRoute(true);return}if(!['random','picked','matches'].includes(page))page='matches';if(s.chosen&&(!old?.chosen||old.chosen.id!==s.chosen.id))page='picked';if(!s.chosen&&page==='picked')page='matches'}else{localChoice=null;page=s.phase};syncRoute(true)}
 async function rpc(action,data={}){if(!API)throw Error('Falta configurar la URL de Supabase en config.js.');const sent=Date.now();const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,room:roomId,token,...data})});let result;try{result=await r.json()}catch{throw Error('No pudimos conectar con el servicio.')}if(!r.ok){const e=Error(result.error||'No pudimos completar la solicitud.');e.status=r.status;throw e}if(result.draw)sharedClockOffset=result.draw.serverNow-(sent+Date.now())/2;return result}
 async function act(action,data={}){
@@ -788,7 +836,7 @@ function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'h
  case 'random':{const n=s.matches.length,kind=n===2?'coin':'wheel';html=head('Que el azar decida','')+(kind==='coin'?coinMarkup(s.matches):wheelMarkup(s.matches))+(s.me.host?foot('<button id="draw" class="primary" '+(busy?'disabled':'')+' onclick="draw()">'+(kind==='coin'?'Lanzar una moneda':'Girar ruleta')+'</button>'+btn('Ver coincidencias','go("matches")','secondary')):'');break}
  case 'preview':{const m=localChoice;if(!m){page='matches';render();return}const solo=s.mode==='solo';html='<div class="center chosen-movie">'+head(solo?'¿Veo esta?':'¿Vemos esta?','')+poster(m,'result-poster','thumb','high')+'<div class="movie-title-row centered"><h2>'+esc(m.title)+'</h2>'+ratingBadge(m)+'</div><p>'+esc(mediaMeta(m))+' '+statusBadge(m)+'</p>'+(m.genres?.length?'<div class="pills chosen-pills">'+m.genres.map(g=>'<span class="pill">'+esc(g)+'</span>').join('')+'</div>':'')+'<div class="chosen-description"><p class="chosen-synopsis">'+esc(m.synopsis||'Sin sinopsis disponible.')+'</p><button class="read-more chosen-more" onclick="showSynopsis()">Seguir leyendo</button></div></div>'+foot((s.me.host?btn(solo?'¡Veré esta!':'¡Veremos esta!',"act('final',{movie:"+JSON.stringify(m.id)+"})"):'<p class="hint">Esperando al anfitrión.</p>')+btn('Volver','closePreview()','secondary'));break}
  case 'picked':{const m=s.chosen;if(!m){page='matches';render();return}const solo=s.mode==='solo';html='<div class="center chosen-movie">'+head(solo?'¿Veo esta?':'¿Vemos esta?','')+poster(m,'result-poster','thumb','high')+'<div class="movie-title-row centered"><h2>'+esc(m.title)+'</h2>'+ratingBadge(m)+'</div><p>'+esc(mediaMeta(m))+' '+statusBadge(m)+'</p>'+(m.genres?.length?'<div class="pills chosen-pills">'+m.genres.map(g=>'<span class="pill">'+esc(g)+'</span>').join('')+'</div>':'')+'<div class="chosen-description"><p class="chosen-synopsis">'+esc(m.synopsis||'Sin sinopsis disponible.')+'</p><button class="read-more chosen-more" onclick="showSynopsis()">Seguir leyendo</button></div></div>'+foot(s.me.host?btn(solo?'¡Veré esta!':'¡Veremos esta!',"act('final')")+btn('Volver','go(pickedFrom)','secondary'):'<p class="hint">Esperando confirmación del anfitrión.</p>'+btn('Ver coincidencias','go("matches")','secondary'));break}
- case 'final':{const m=s.chosen;if(!m){page='matches';render();return}const solo=s.mode==='solo',isTv=s.mediaType==='tv';html='<div class="final-showcase">'+head(isTv?'¡Serie elegida!':'¡Película elegida!',isTv?(solo?'Que disfrutes la serie.':'Que disfruten la serie.'):(solo?'Que disfrutes la función.':'Que disfruten la función.'))+'<div class="final-card-stage"><div class="final-card-aura" aria-hidden="true"></div><div class="movie-card final-movie-card">'+poster(m,'','vote','high')+'<div class="movie-info"><div class="movie-title-row"><h2>'+esc(m.title)+'</h2>'+ratingBadge(m)+'</div><div class="meta">'+esc(mediaMeta(m))+' '+statusBadge(m)+'</div>'+(m.genres?.length?'<div class="pills">'+m.genres.map(g=>'<span class="pill">'+esc(g)+'</span>').join('')+'</div>':'')+'<p>'+esc(m.synopsis||'Sin sinopsis disponible.')+'</p>'+(m.synopsis?'<button class="read-more" onclick="showSynopsis()">Seguir leyendo</button>':'')+'</div></div></div></div>'+foot(btn('Salir','home()'));break}
+ case 'final':{const m=s.chosen;if(!m){page='matches';render();return}const solo=s.mode==='solo',isTv=s.mediaType==='tv';html='<div class="final-showcase">'+head(isTv?'¡Serie elegida!':'¡Película elegida!',isTv?(solo?'Que disfrutes la serie.':'Que disfruten la serie.'):(solo?'Que disfrutes la función.':'Que disfruten la función.'))+'<div class="final-card-stage"><div class="final-card-aura" aria-hidden="true"></div><div class="movie-card final-movie-card">'+poster(m,'','vote','high')+'<div class="movie-info"><div class="movie-title-row"><h2>'+esc(m.title)+'</h2>'+ratingBadge(m)+'</div><div class="meta">'+esc(mediaMeta(m))+' '+statusBadge(m)+'</div>'+(m.genres?.length?'<div class="pills">'+m.genres.map(g=>'<span class="pill">'+esc(g)+'</span>').join('')+'</div>':'')+'<p>'+esc(m.synopsis||'Sin sinopsis disponible.')+'</p>'+(m.synopsis?'<button class="read-more" onclick="showSynopsis()">Seguir leyendo</button>':'')+'</div></div></div>'+watchStripHtml(s)+'</div>'+foot(watchFootHtml(s));break}
  case 'empty':html=emptyStateView(s);break;
  case 'insufficient':html=head('Falta un participante','Se requieren al menos dos personas para continuar.')+foot((s.me.host?btn('Reiniciar con otras categorías',"act('new_preferences')"):'<p class="hint">Esperando al anfitrión.</p>'));break;
  case 'gone':html=head(s?.mode==='solo'?'Tu selección ya no está disponible':'La sala ya no está disponible',s?.mode==='solo'?'La sesión terminó o expiró.':error||'El anfitrión cerró la sala o expiró.')+foot(btn('Volver al inicio','home()'));break;
@@ -796,7 +844,7 @@ function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'h
  }
  document.querySelector('#screen').innerHTML=errorHtml+html+(['home','join','final','gone'].includes(page)?'<footer class="credits"><button type="button" class="credits-link" onclick="showCredits()">Créditos</button></footer>':'');
  if(page==='pref'&&step===2)initYearReel();
- if(page==='vote')initSwipe();scheduleVotePreload();if(page==='matches')initMatchFan();if(page==='random'){if(s?.draw)playSharedDraw(s.draw);else{initWheel();initCoin()}}if(page==='picked'||page==='preview'||page==='final')updateSynopsisMore();if(scroll){window.scrollTo(0,0);if(!modal.firstChild){const target=document.querySelector('#screen h1');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true})}}}
+ if(page==='vote')initSwipe();scheduleVotePreload();if(page==='matches')initMatchFan();if(page==='random'){if(s?.draw)playSharedDraw(s.draw);else{initWheel();initCoin()}}if(page==='picked'||page==='preview'||page==='final')updateSynopsisMore();if(page==='final'&&s?.chosen)loadWatchLinks(s);if(scroll){window.scrollTo(0,0);if(!modal.firstChild){const target=document.querySelector('#screen h1');if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true})}}}
 }
 function updateSynopsisMore(){const p=document.querySelector('.chosen-synopsis'),b=document.querySelector('.chosen-more');if(p&&b)b.hidden=p.scrollHeight<=p.clientHeight+1}
 window.addEventListener('resize',updateSynopsisMore);

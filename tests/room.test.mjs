@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {handler,catalog,rank} from '../supabase/functions/room/index.js';
+import {handler,catalog,rank,watchLinks} from '../supabase/functions/room/index.js';
 const rooms=new Map();
 globalThis.Deno={env:{get:n=>n==='SUPABASE_URL'?'https://db.example':n==='SUPABASE_SERVICE_ROLE_KEY'?'secret':undefined}};
 globalThis.fetch=async (url,req)=>{
@@ -102,3 +102,39 @@ try{
  assert.ok(discSets.size>1,'las 3 sugerencias rotadas deberían variar entre salas');
 }finally{globalThis.fetch=originalFetch}
 console.log('PASS: rotación híbrida 7+3 mantiene las 7 mejores y varía las 3 de descubrimiento.');
+
+// watchLinks test: merges Watchmode direct links with TMDB logos, prioritizes selected provider, and falls back safely.
+globalThis.fetch=async url=>{
+ const u=new URL(url);
+ if(u.hostname==='api.themoviedb.org'&&u.pathname.endsWith('/watch/providers')){
+  return Response.json({results:{CL:{link:'https://www.themoviedb.org/movie/550/watch?locale=CL',flatrate:[{provider_name:'Disney Plus',logo_path:'/disney.png'},{provider_name:'Netflix',logo_path:'/netflix.png'}]}}});
+ }
+ if(u.hostname==='api.watchmode.com'&&u.pathname.endsWith('/search/')){
+  return Response.json({title_results:[{id:999}]});
+ }
+ if(u.hostname==='api.watchmode.com'&&u.pathname.endsWith('/sources/')){
+  return Response.json([
+   {type:'sub',name:'Netflix',web_url:'https://www.netflix.com/title/26004747'},
+   {type:'sub',name:'Disney+',web_url:'javascript:alert(1)'},
+   {type:'rent',name:'Apple TV',web_url:'https://tv.apple.com/cl/movie/fight-club'}
+  ]);
+ }
+ throw Error('unexpected url '+url);
+};
+try{
+ const wlState={chosen:{id:550,mediaType:'movie'},mediaType:'movie',watchRegion:'CL',providers:['netflix']};
+ const withWm=await watchLinks(wlState,'mock-tmdb','mock-wm');
+ assert.equal(withWm.hasDirect,true);
+ assert.equal(withWm.providers[0].key,'netflix');
+ assert.equal(withWm.providers[0].direct,true);
+ assert.equal(withWm.providers[0].url,'https://www.netflix.com/title/26004747');
+ assert.equal(withWm.providers[0].logo,'https://image.tmdb.org/t/p/w92/netflix.png');
+ assert.equal(withWm.providers[1].key,'disney');
+ assert.equal(withWm.providers[1].direct,false);
+ assert.equal(withWm.providers[1].url,null);
+ const withoutWm=await watchLinks(wlState,'mock-tmdb',undefined);
+ assert.equal(withoutWm.hasDirect,false);
+ assert.equal(withoutWm.fallbackUrl,'https://www.themoviedb.org/movie/550/watch?locale=CL');
+ assert.equal(withoutWm.providers.length,2);
+}finally{globalThis.fetch=originalFetch}
+console.log('PASS: watchLinks combina Watchmode + logos TMDB, prioriza plataforma y filtra URLs inseguras.');
