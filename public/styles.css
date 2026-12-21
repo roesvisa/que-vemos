@@ -419,6 +419,7 @@ input {width:100%;background:var(--panel);border:1px solid var(--line-control);b
 @media(prefers-reduced-motion:reduce){.match-burst,.match-toast{animation:none}.match-burst{display:none}}
 /* Unanimous tiebreak celebration (GPU-composited transform + opacity only) */
 .unanimous-pill {display:inline-flex;align-items:center;gap:6px;margin:0 auto 6px;padding:6px 14px;border-radius:999px;background:rgba(212,255,0,.18);border:1px solid rgba(212,255,0,.72);color:#F3FFB2;font-size:12px;font-weight:800;letter-spacing:.03em;animation:unanimousPill 1.1s cubic-bezier(.22,1,.36,1) both}
+.majority-pill {display:inline-flex;align-items:center;gap:6px;margin:0 auto 6px;padding:6px 14px;border-radius:999px;background:rgba(0,212,222,.16);border:1px solid rgba(0,212,222,.6);color:#CCF7FA;font-size:12px;font-weight:700;letter-spacing:.02em}
 .picked-poster-wrap {position:relative;display:inline-grid;place-items:center;isolation:isolate;margin:4px auto}
 .chosen-movie.play-fx .unanimous-poster {border:2px solid rgba(212,255,0,.85);animation:pickedPop .7s cubic-bezier(.22,1.28,.36,1) both}
 .chosen-movie.is-unanimous .unanimous-poster {border:2px solid rgba(212,255,0,.72)}
