@@ -1,5 +1,25 @@
 # Historial de cambios
 
+## 1.20.0 — 2026-12-21
+
+Auditoría y mejoras de robustez: guardado de `watchLinks` con reintento optimista y limpieza por ronda, logging de errores de estado de Watchmode, métrica `tiebreak` («Por desempate votado») en `/metricas`, y compresión de `sin-senal.jpg`.
+
+## 1.19.x — 2026-12-21
+
+- **Links directos de streaming con Watchmode + respaldo TMDB** en **Modo Ultra-Ahorro** (caché persistente en la sala, solo anfitrión consulta/comparte, filtro estricto por plataformas elegidas/permitidas, bloqueo de URLs erróneas como Paramount+ hacia Apple TV).
+- **`Compartir por WhatsApp`** envía el enlace directo de la película/serie reutilizando el link guardado en la sala.
+- **`Elegir esta película/serie`** (1 coincidencia) salta directo a la pantalla final.
+- Se retiraron las etiquetas «Joyita» y «Para descubrir» para mantener las tarjetas limpias.
+
+## 1.18.x — 2026-12-21
+
+- Mini-voto de desempate privado (`Al azar` / `Votar` + links discretos, grilla 3 columnas, celebración GPU 100% de acuerdo, aviso «Ganó/Ganaron por mayoría» y prioridad a `Al azar` tras empate).
+- Plan B de **mayoría** en grupos de 3+ cuando no hay acuerdo total, con nombres de quienes dijeron que sí y separación entre `Ver más opciones` y `Cambiar preferencias` en *Sin señal*.
+
+## 1.15.3 — 2026-12-21
+
+Rotación híbrida **7+3** en recomendaciones (7 mejores coincidencias + 3 títulos rotados dentro del pool elegible con calidad mínima).
+
 ## 1.11.0 — 2026-12-18
 
 Sorteos grupales sincronizados por reloj del servidor, gesto del anfitrión compartido, espera y fundido comunes; se impide confirmar o iniciar otro sorteo mientras el anterior está en curso.

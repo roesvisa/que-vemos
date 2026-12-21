@@ -10,7 +10,7 @@ const SECTION_DEFS = [
   { id: 'kpis', title: 'Resumen KPI', what: 'Foto general: éxito global, tiempo hasta elegir, rondas sin coincidencias y actividad reciente.', use: 'Te dice de un vistazo si la app se usa y si cumple su promesa de decidir rápido.' },
   { id: 'funnel', title: 'Embudo de conversión (%)', what: 'Porcentaje de sesiones que avanzan en cada etapa, desde crear la sala hasta confirmar la película.', use: 'Muestra el paso exacto donde más usuarios abandonan para priorizar mejoras.' },
   { id: 'segments', title: 'Solo / Pareja / Grupo', what: 'Compara sesiones, tasa de éxito, tiempo medio y rondas promedio según tamaño del grupo.', use: 'Responde si las parejas (2) se ponen de acuerdo más rápido que los grupos (3+).' },
-  { id: 'pickedVia', title: 'Cómo confirmaron', what: 'Cuenta si la película final salió por elección directa, moneda o ruleta.', use: 'Indica si el azar realmente ayuda a cerrar decisiones o si prefieren elegir a mano.' },
+  { id: 'pickedVia', title: 'Cómo confirmaron', what: 'Cuenta si la película final salió por elección directa, desempate votado, moneda o ruleta.', use: 'Indica si el desempate votado y el azar ayudan a cerrar decisiones o si prefieren elegir a mano.' },
   { id: 'noMatch', title: 'Sin opciones (detalle)', what: 'Separa las rondas sin acuerdo al votar de las búsquedas donde TMDB devolvió 0 resultados.', use: 'Te ayuda a saber si el problema es falta de catálogo o diferencias de gusto.' },
   { id: 'recovery', title: 'Recuperación tras Sin señal', what: 'Sigue a las sesiones que cayeron en «SIN SEÑAL»: cuántas reintentaron con 5 categorías, cuántas lograron coincidencias o confirmaron, cuántas cayeron 2+ veces y cuántas abandonaron.', use: 'Valida si el reintento lúdico de 5 categorías realmente rescata salas que iban a abandonar.' },
   { id: 'peakHours', title: 'Horarios pico (Chile)', what: 'Distribución de salas creadas por hora del día en horario America/Santiago (00 a 23 h).', use: 'Te indica a qué hora se usa más la app para publicar novedades o hacer pruebas sin molestar.' },
@@ -121,14 +121,14 @@ function renderDashboard(data, key) {
   const t = data.totals;
   const tm = data.timeToMovie || {};
   const nm = data.noMatch || { catalogEmpty: t.roundsEmpty, voteNoMatch: 0, total: t.roundsEmpty, rate: 0 };
-  const pv = data.pickedVia || { direct: 0, coin: 0, wheel: 0 };
+  const pv = data.pickedVia || { direct: 0, coin: 0, wheel: 0, tiebreak: 0 };
   const topWant = data.want.slice(0, 6);
   const leastWant = [...data.want].sort((a, b) => a.count - b.count || a.name.localeCompare(b.name, 'es')).slice(0, 6);
   const topAvoid = data.avoid.slice(0, 6);
   const modeBars = [{ name: 'En compañía', count: t.group }, { name: 'Solo', count: t.solo }];
   const drawBars = [{ name: 'Ruleta (3+)', count: data.draws.wheel }, { name: 'Moneda (2)', count: data.draws.coin }];
   const finalBars = [{ name: '¡Veremos esta!', count: t.finalGroup || 0 }, { name: '¡Veré esta!', count: t.finalSolo || 0 }];
-  const pickedViaBars = [{ name: 'Directo del carrusel', count: pv.direct || 0 }, { name: 'Por ruleta', count: pv.wheel || 0 }, { name: 'Por moneda', count: pv.coin || 0 }];
+  const pickedViaBars = [{ name: 'Directo del carrusel', count: pv.direct || 0 }, { name: 'Por desempate votado', count: pv.tiebreak || 0 }, { name: 'Por ruleta', count: pv.wheel || 0 }, { name: 'Por moneda', count: pv.coin || 0 }];
   const noMatchBars = [{ name: 'Sin acuerdo al votar', count: nm.voteNoMatch || 0 }, { name: 'Sin catálogo TMDB', count: nm.catalogEmpty || 0 }];
   const rec = data.recovery || { affected: 0, retried: 0, recovered: 0, repeated: 0, abandoned: 0, recoveryRate: 0 };
   const recoveryBars = [
