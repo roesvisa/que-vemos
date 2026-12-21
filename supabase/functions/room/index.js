@@ -329,16 +329,37 @@ async function db(method,query,body){const {url,key}=dbConfig();const r=await fe
 const watchCache=new Map();
 const WATCH_CACHE_TTL=24*60*60*1000;
 const safeHttps=u=>{try{const p=new URL(String(u||''));return p.protocol==='https:'?p.href:null}catch{return null}};
+const ALLOWED_PROVIDER_KEYS=new Set(Object.keys(watchProviders));
+const PROVIDER_LABELS={netflix:'Netflix',prime:'Prime Video',disney:'Disney+',max:'Max',apple:'Apple TV+',paramount:'Paramount+',crunchyroll:'Crunchyroll'};
 function providerKey(name){
- const n=String(name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
- if(n.includes('netflix'))return 'netflix';
- if(n.includes('prime')||n.includes('amazon'))return 'prime';
- if(n.includes('disney'))return 'disney';
+ const n=String(name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+ if(n.includes('paramount'))return n.includes('apple')?null:'paramount';
  if(n.includes('crunchyroll'))return 'crunchyroll';
- if(n.includes('paramount'))return 'paramount';
- if(n.includes('apple'))return 'apple';
- if(n==='max'||n.includes('hbo max')||n.startsWith('max '))return 'max';
- return n.replace(/[^a-z0-9]+/g,' ').trim();
+ if(n.includes('disney'))return 'disney';
+ if(n.includes('netflix'))return 'netflix';
+ if(n==='max'||n.includes('hbo max')||n.startsWith('max '))return (n.includes('apple')||n.includes('amazon')||n.includes('channel'))?null:'max';
+ if(n.includes('apple tv'))return n.includes('channel')?null:'apple';
+ if(n.includes('prime video')||n==='amazon prime'||n==='prime')return n.includes('channel')?null:'prime';
+ return null;
+}
+function isValidProviderUrl(key,url){
+ try{
+  const h=new URL(url).hostname.toLowerCase();
+  if(key==='paramount')return !h.includes('apple.com');
+  if(key==='netflix')return h.includes('netflix.com');
+  if(key==='disney')return h.includes('disneyplus.com');
+  if(key==='crunchyroll')return h.includes('crunchyroll.com');
+  if(key==='prime')return h.includes('primevideo.com')||h.includes('amazon.');
+  if(key==='apple')return h.includes('tv.apple.com');
+  if(key==='max')return h.includes('max.com')||h.includes('hbomax.com');
+  return true;
+ }catch{return false}
+}
+function filterAllowedProviders(list,roomProviders){
+ const norm=normalizeProviders(roomProviders);
+ if(norm[0]==='all')return list.filter(p=>ALLOWED_PROVIDER_KEYS.has(p.key));
+ const selected=new Set(norm);
+ return list.filter(p=>selected.has(p.key));
 }
 async function fetchWatchmodeSources(isTv,tmdbId,region,apiKey){
  if(!apiKey)return [];
@@ -356,17 +377,20 @@ async function fetchWatchmodeSources(isTv,tmdbId,region,apiKey){
   if(!r.ok)return [];
   const list=await r.json();
   if(!Array.isArray(list))return [];
-  const seen=new Set(),out=[];
+  const byKey=new Map();
   for(const item of list){
    if(item?.type!=='sub')continue;
    const url=safeHttps(item.web_url);
    if(!url)continue;
    const k=providerKey(item.name);
-   if(!k||seen.has(k))continue;
-   seen.add(k);
-   out.push({key:k,name:String(item.name||'').trim(),url});
+   if(!k||!ALLOWED_PROVIDER_KEYS.has(k)||!isValidProviderUrl(k,url))continue;
+   const isDirectHost=new URL(url).hostname.toLowerCase().includes(k==='max'?'max.com':k);
+   const prev=byKey.get(k);
+   if(!prev||(isDirectHost&&!prev.isDirectHost)){
+    byKey.set(k,{key:k,name:PROVIDER_LABELS[k]||String(item.name||'').trim(),url,isDirectHost});
+   }
   }
-  return out;
+  return [...byKey.values()].map(({key,name,url})=>({key,name,url}));
  }catch(e){console.error('watchmode error',e?.name);return []}
 }
 async function resolveWatchProviders(s,tmdbToken){
@@ -382,13 +406,12 @@ async function resolveWatchProviders(s,tmdbToken){
  const providers=[];const used=new Set();
  for(const p of reg?.flatrate||[]){
   const k=providerKey(p.provider_name);
-  if(!k||used.has(k))continue;
+  if(!k||!ALLOWED_PROVIDER_KEYS.has(k)||used.has(k))continue;
   used.add(k);
-  providers.push({key:k,name:p.provider_name,logo:p.logo_path?'https://image.tmdb.org/t/p/w92'+p.logo_path:null,url:null,direct:false});
+  providers.push({key:k,name:PROVIDER_LABELS[k]||p.provider_name,logo:p.logo_path?'https://image.tmdb.org/t/p/w92'+p.logo_path:null,url:null,direct:false});
  }
- const selected=new Set(normalizeProviders(s.providers).filter(x=>x!=='all'));
- providers.sort((a,b)=>(selected.has(b.key)?1:0)-(selected.has(a.key)?1:0));
- return {chosenId:String(m.id),region,providers:providers.slice(0,5),fallbackUrl,hasDirect:false,directChecked:false,source:providers.length||fallbackUrl?'tmdb':'none'};
+ const filtered=filterAllowedProviders(providers,s.providers);
+ return {chosenId:String(m.id),region,providers:filtered.slice(0,5),fallbackUrl,hasDirect:false,directChecked:false,source:filtered.length||fallbackUrl?'tmdb':'none'};
 }
 async function watchLinks(s,tmdbToken,watchmodeKey){
  const m=s.chosen;
@@ -398,7 +421,7 @@ async function watchLinks(s,tmdbToken,watchmodeKey){
  const region=cleanCountry(s.watchRegion)||'CL';
  const numericId=Number(m.id);
  if(!Number.isInteger(numericId)||numericId<=0||!tmdbToken)return {chosenId:String(m.id),region,providers:[],fallbackUrl:null,hasDirect:false,directChecked:true,source:'demo'};
- const cacheKey=(isTv?'tv':'movie')+':'+numericId+':'+region+':'+(watchmodeKey?'wm':'tm');
+ const cacheKey=(isTv?'tv':'movie')+':'+numericId+':'+region+':'+(watchmodeKey?'wm2':'tm2');
  const hit=watchCache.get(cacheKey);
  let base;
  if(hit&&Date.now()-hit.at<WATCH_CACHE_TTL){
@@ -414,29 +437,25 @@ async function watchLinks(s,tmdbToken,watchmodeKey){
   const providers=[];const used=new Set();
   for(const p of reg?.flatrate||[]){
    const k=providerKey(p.provider_name);
-   if(!k||used.has(k))continue;
+   if(!k||!ALLOWED_PROVIDER_KEYS.has(k)||used.has(k))continue;
    used.add(k);
    const wm=wmByKey.get(k);
-   providers.push({key:k,name:p.provider_name,logo:p.logo_path?'https://image.tmdb.org/t/p/w92'+p.logo_path:null,url:wm?.url||null,direct:!!wm?.url});
+   providers.push({key:k,name:PROVIDER_LABELS[k]||p.provider_name,logo:p.logo_path?'https://image.tmdb.org/t/p/w92'+p.logo_path:null,url:wm?.url||null,direct:!!wm?.url});
   }
   for(const wm of wmSources){
-   if(used.has(wm.key))continue;
+   if(used.has(wm.key)||!ALLOWED_PROVIDER_KEYS.has(wm.key))continue;
    used.add(wm.key);
-   providers.push({key:wm.key,name:wm.name,logo:null,url:wm.url,direct:true});
+   providers.push({key:wm.key,name:PROVIDER_LABELS[wm.key]||wm.name,logo:null,url:wm.url,direct:true});
   }
   const hasDirect=providers.some(p=>p.direct);
   base={chosenId:String(m.id),region,providers,fallbackUrl,hasDirect,directChecked:true,source:hasDirect?'watchmode':providers.length||fallbackUrl?'tmdb':'none'};
   if(watchCache.size>500){for(const [k,v] of watchCache)if(Date.now()-v.at>=WATCH_CACHE_TTL)watchCache.delete(k)}
   watchCache.set(cacheKey,{at:Date.now(),data:base});
  }
- const selected=new Set(normalizeProviders(s.providers).filter(x=>x!=='all'));
- const sorted=[...base.providers].sort((a,b)=>{
-  const aSel=selected.has(a.key)?1:0,bSel=selected.has(b.key)?1:0;
-  if(aSel!==bSel)return bSel-aSel;
-  if(a.direct!==b.direct)return (b.direct?1:0)-(a.direct?1:0);
-  return 0;
- });
- return {...base,chosenId:String(m.id),providers:sorted.slice(0,5)};
+ const filtered=filterAllowedProviders(base.providers,s.providers);
+ const sorted=[...filtered].sort((a,b)=>(b.direct?1:0)-(a.direct?1:0));
+ const hasDirect=sorted.some(p=>p.direct);
+ return {...base,chosenId:String(m.id),providers:sorted.slice(0,5),hasDirect,source:hasDirect?'watchmode':sorted.length||base.fallbackUrl?'tmdb':'none'};
 }
 async function handler(req){const origin=req.headers.get('origin');if(origin&&!allowedOrigins().includes(origin))return response({error:'Origen no autorizado.'},403,req);if(req.method==='OPTIONS')return new Response(null,{headers:corsHeaders(req)});if(req.method!=='POST')return response({error:'Método no permitido'},405,req);try{const contentLength=Number(req.headers.get('content-length'));if(Number.isFinite(contentLength)&&contentLength>MAX_BODY_BYTES)err('Solicitud demasiado grande.',413);const text=await req.text();if(new TextEncoder().encode(text).length>MAX_BODY_BYTES)err('Solicitud demasiado grande.',413);const b=JSON.parse(text),a=b.action;checkRateLimit(req,a);
  if(a==='admin_metrics'){const expected=Deno.env.get('ADMIN_METRICS_KEY');if(!expected)err('Clave de administrador no configurada.',503);if(!safeEqual(b.adminKey,expected))err('Clave incorrecta.',401);return response(await adminMetrics(),200,req)}

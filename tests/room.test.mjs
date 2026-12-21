@@ -103,11 +103,11 @@ try{
 }finally{globalThis.fetch=originalFetch}
 console.log('PASS: rotación híbrida 7+3 mantiene las 7 mejores y varía las 3 de descubrimiento.');
 
-// watchLinks test: merges Watchmode direct links with TMDB logos, prioritizes selected provider, and falls back safely.
+// watchLinks test: merges Watchmode direct links with TMDB logos, filters to selected/allowed platforms, rejects MovistarTV and wrong-host Paramount+ URLs.
 globalThis.fetch=async url=>{
  const u=new URL(url);
  if(u.hostname==='api.themoviedb.org'&&u.pathname.endsWith('/watch/providers')){
-  return Response.json({results:{CL:{link:'https://www.themoviedb.org/movie/550/watch?locale=CL',flatrate:[{provider_name:'Disney Plus',logo_path:'/disney.png'},{provider_name:'Netflix',logo_path:'/netflix.png'}]}}});
+  return Response.json({results:{CL:{link:'https://www.themoviedb.org/movie/550/watch?locale=CL',flatrate:[{provider_name:'MovistarTV',logo_path:'/movistar.png'},{provider_name:'Disney Plus',logo_path:'/disney.png'},{provider_name:'Netflix',logo_path:'/netflix.png'},{provider_name:'Paramount+ Amazon Channel',logo_path:'/paramount.png'}]}}});
  }
  if(u.hostname==='api.watchmode.com'&&u.pathname.endsWith('/search/')){
   return Response.json({title_results:[{id:999}]});
@@ -116,6 +116,9 @@ globalThis.fetch=async url=>{
   return Response.json([
    {type:'sub',name:'Netflix',web_url:'https://www.netflix.com/title/26004747'},
    {type:'sub',name:'Disney+',web_url:'javascript:alert(1)'},
+   {type:'sub',name:'Paramount+',web_url:'https://tv.apple.com/cl/show/bad-match'},
+   {type:'sub',name:'Paramount+ Amazon Channel',web_url:'https://www.primevideo.com/detail/paramount-ok'},
+   {type:'sub',name:'MovistarTV',web_url:'https://tv.movistar.cl/movie/550'},
    {type:'rent',name:'Apple TV',web_url:'https://tv.apple.com/cl/movie/fight-club'}
   ]);
  }
@@ -127,13 +130,19 @@ try{
  assert.equal(withWm.hasDirect,true);
  assert.equal(withWm.directChecked,true);
  assert.equal(withWm.chosenId,'550');
+ assert.equal(withWm.providers.length,1);
  assert.equal(withWm.providers[0].key,'netflix');
  assert.equal(withWm.providers[0].direct,true);
  assert.equal(withWm.providers[0].url,'https://www.netflix.com/title/26004747');
  assert.equal(withWm.providers[0].logo,'https://image.tmdb.org/t/p/w92/netflix.png');
- assert.equal(withWm.providers[1].key,'disney');
- assert.equal(withWm.providers[1].direct,false);
- assert.equal(withWm.providers[1].url,null);
+ // All platforms: excludes MovistarTV, cleans Paramount+ and rejects tv.apple.com link for Paramount+
+ const allState={chosen:{id:550,mediaType:'movie'},mediaType:'movie',watchRegion:'CL',providers:['all']};
+ const allWm=await watchLinks(allState,'mock-tmdb','mock-wm');
+ assert.ok(!allWm.providers.some(p=>p.name.toLowerCase().includes('movistar')));
+ const pPlus=allWm.providers.find(p=>p.key==='paramount');
+ assert.ok(pPlus);
+ assert.equal(pPlus.name,'Paramount+');
+ assert.equal(pPlus.url,'https://www.primevideo.com/detail/paramount-ok');
  // Ultra-saving: when room already has watchLinks persisted, zero network calls are made.
  const cachedFetch=globalThis.fetch;
  globalThis.fetch=async()=>{throw Error('no debería llamar a red si ya está guardado en la sala')};
@@ -144,9 +153,9 @@ try{
  const withoutWm=await watchLinks(wlState,'mock-tmdb',undefined);
  assert.equal(withoutWm.hasDirect,false);
  assert.equal(withoutWm.fallbackUrl,'https://www.themoviedb.org/movie/550/watch?locale=CL');
- assert.equal(withoutWm.providers.length,2);
+ assert.equal(withoutWm.providers.length,1);
 }finally{globalThis.fetch=originalFetch}
-console.log('PASS: watchLinks combina Watchmode + logos TMDB, prioriza plataforma y filtra URLs inseguras.');
+console.log('PASS: watchLinks combina Watchmode + logos TMDB, filtra plataformas y bloquea links erróneos.');
 
 // Tiebreak mini-vote test: unique winner, tie narrowing, privacy, and host-only start/cancel.
 const tbRoom=crypto.randomUUID(),tbHost='1'.repeat(64),tbGuest='2'.repeat(64);
