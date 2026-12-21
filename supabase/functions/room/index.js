@@ -158,7 +158,9 @@ async function adminMetrics(){
  const now=Date.now(),day=86400000,week=7*day;
  const totals={rooms:0,solo:0,group:0,prefsConfirmed:0,roundsStarted:0,roundsEmpty:0,voteNoMatch:0,roundsResults:0,moviesChosen:0,finalSolo:0,finalGroup:0,distinctSessions:0,last24h:0,last7d:0};
  const sessions=new Map();
- const durations={90:0,120:0,long:0,any:0},draws={coin:0,wheel:0},pickedVia={direct:0,coin:0,wheel:0,tiebreak:0},want={},avoid={},years={},locationCounts={};
+ const durations={90:0,120:0,long:0,any:0},draws={coin:0,wheel:0},pickedVia={direct:0,coin:0,wheel:0,tiebreak:0},want={},avoid={},years={},locationCounts={},platformsSelected={},platformsOpened={},waSessions=new Set();
+ let waTotal=0;
+ const provLabel=k=>k==='all'?'Todas':k==='tmdb_fallback'?'TMDB / JustWatch':(PROVIDER_LABELS[k]||k);
  const hourCounts=Array(24).fill(0),dayLabels=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],dayCounts=Array(7).fill(0);
  const hourFmt=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Santiago',hour:'2-digit',hour12:false});
  const dayFmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/Santiago',weekday:'short'});
@@ -220,6 +222,13 @@ async function adminMetrics(){
    if(e.mode==='solo')totals.finalSolo++;else totals.finalGroup++;
    const via=e.picked_via==='coin'||e.picked_via==='wheel'||e.picked_via==='tiebreak'?e.picked_via:'direct';
    pickedVia[via]++;
+  }else if(e.event_type==='platforms_selected'){
+   for(const k of e.want||[]){const lbl=provLabel(k);platformsSelected[lbl]=(platformsSelected[lbl]||0)+1}
+  }else if(e.event_type==='platform_opened'){
+   if(e.draw_kind){const lbl=provLabel(e.draw_kind);platformsOpened[lbl]=(platformsOpened[lbl]||0)+1}
+  }else if(e.event_type==='whatsapp_shared'){
+   waTotal++;
+   if(e.session_id)waSessions.add(e.session_id);
   }
  }
  totals.distinctSessions=sessions.size;
@@ -293,7 +302,10 @@ async function adminMetrics(){
   want:wantSorted,
   avoid:sortDesc(avoid),
   years:Object.entries(years).map(([label,count])=>({label,count})).sort((a,b)=>b.count-a.count),
-  draws
+  draws,
+  platformsSelected:sortDesc(platformsSelected),
+  platformsOpened:sortDesc(platformsOpened),
+  whatsappShares:{total:waTotal,uniqueSessions:waSessions.size}
  };
 }
 async function adminResetMetrics(){
@@ -462,11 +474,11 @@ async function handler(req){const origin=req.headers.get('origin');if(origin&&!a
  if(a==='admin_reset_metrics'){const expected=Deno.env.get('ADMIN_METRICS_KEY');if(!expected)err('Clave de administrador no configurada.',503);if(!safeEqual(b.adminKey,expected))err('Clave incorrecta.',401);return response(await adminResetMetrics(),200,req)}
  if(!validToken(b.token))err('Sesión no válida.',401);const key=await hash(b.token),tmdbToken=Deno.env.get('TMDB_READ_TOKEN');
  if(a==='create'){if(!validName(b.name)||!['90','120','long','any'].includes(b.duration)||!uuid(b.room))err('Datos de sala inválidos.');const mediaType=b.mediaType==='tv'?'tv':'movie',rawMaxSeasons=Number(b.maxSeasons),maxSeasons=mediaType==='tv'&&Number.isInteger(rawMaxSeasons)&&rawMaxSeasons>=1&&rawMaxSeasons<=9?rawMaxSeasons:0;
-const p=person(b.name,key),isTest=b.isTest===true,geo=extractGeo(req,b),s={mode:b.mode==='solo'?'solo':'group',mediaType,maxSeasons,isTest,analyticsSessionId:isTest?null:crypto.randomUUID(),host:p.id,people:[p],phase:'preferences',duration:mediaType==='tv'?'any':b.duration,providers:normalizeProviders(b.providers),watchRegion:geo.country||'CL',source:tmdbToken?'tmdb':'demo',round:0,movies:[],seen:[],matches:[],chosen:null};const existing=await db('GET','?id=eq.'+b.room+'&select=*');if(existing.length){const d=existing[0],member=d.data.people.find(q=>q.key===key);if(member&&Date.parse(d.expires_at)>Date.now())return response(view(d.data,member,d.id,d.expires_at),200,req);err('Sala no disponible.',409)}const rows=await db('POST','',{id:b.room,data:s});trackEvent({session_id:s.analyticsSessionId,event_type:'room_created',mode:s.mode,duration:s.duration,country:geo.country,city:geo.city},s);return response(view(s,p,b.room,rows[0].expires_at),200,req)}
+const p=person(b.name,key),isTest=b.isTest===true,geo=extractGeo(req,b),s={mode:b.mode==='solo'?'solo':'group',mediaType,maxSeasons,isTest,analyticsSessionId:isTest?null:crypto.randomUUID(),host:p.id,people:[p],phase:'preferences',duration:mediaType==='tv'?'any':b.duration,providers:normalizeProviders(b.providers),watchRegion:geo.country||'CL',source:tmdbToken?'tmdb':'demo',round:0,movies:[],seen:[],matches:[],chosen:null};const existing=await db('GET','?id=eq.'+b.room+'&select=*');if(existing.length){const d=existing[0],member=d.data.people.find(q=>q.key===key);if(member&&Date.parse(d.expires_at)>Date.now())return response(view(d.data,member,d.id,d.expires_at),200,req);err('Sala no disponible.',409)}const rows=await db('POST','',{id:b.room,data:s});trackEvent({session_id:s.analyticsSessionId,event_type:'room_created',mode:s.mode,duration:s.duration,country:geo.country,city:geo.city},s);trackEvent({session_id:s.analyticsSessionId,event_type:'platforms_selected',mode:s.mode,want:s.providers},s);return response(view(s,p,b.room,rows[0].expires_at),200,req)}
  if(!uuid(b.room))err('Invitación no válida.',404);
  for(let attempt=0;attempt<4;attempt++){const rows=await db('GET','?id=eq.'+b.room+'&select=*');const row=rows[0];if(!row||Date.parse(row.expires_at)<=Date.now())err('La sala ha caducado o fue cerrada.',404);const s=row.data;let p=s.people.find(q=>q.key===key);
  if(a==='join'){if(p)return response(view(s,p,row.id,row.expires_at),200,req);if(s.mode==='solo')err('Esta sesión es individual.',403);if(s.phase!=='preferences'||s.round!==0)err('La sala ya comenzó.',409);if(s.people.length>=6)err('La sala está completa.',409);if(!validName(b.name))err('Ingresa un nombre.');p=person(b.name,key);s.people.push(p)}
- else {if(!p)err('Ya no participas en esta sala.',403);if(a==='state')return response(view(s,p,row.id,row.expires_at),200,req);if(a==='watch_providers'||a==='watch_links'){if(s.watchLinks?.chosenId===String(s.chosen?.id))return response(s.watchLinks,200,req);const wp=await resolveWatchProviders(s,tmdbToken);s.watchLinks=wp;const saved=await db('PATCH','?id=eq.'+row.id+'&version=eq.'+row.version,{version:row.version+1,data:s});if(saved.length)return response(wp,200,req);continue}if(a==='watch_direct'){if(p.id!==s.host)err('Solo el anfitrión puede obtener el enlace directo.',403);if(s.phase!=='final'||!s.chosen)err('No hay película elegida.',409);if(s.watchLinks?.chosenId===String(s.chosen.id)&&s.watchLinks.directChecked)return response(s.watchLinks,200,req);const wl=await watchLinks(s,tmdbToken,Deno.env.get('WATCHMODE_API_KEY'));s.watchLinks=wl;const saved=await db('PATCH','?id=eq.'+row.id+'&version=eq.'+row.version,{version:row.version+1,data:s});if(saved.length)return response(wl,200,req);continue}await mutate(s,p,a,b,tmdbToken)}
+ else {if(!p)err('Ya no participas en esta sala.',403);if(a==='state')return response(view(s,p,row.id,row.expires_at),200,req);if(a==='track_platform'){if(s.phase==='final'){const pv=typeof b.provider==='string'&&(ALLOWED_PROVIDER_KEYS.has(b.provider)||b.provider==='tmdb_fallback')?b.provider:null;if(pv)trackEvent({session_id:sid(s),event_type:'platform_opened',mode:s.mode,draw_kind:pv},s)}return response({ok:true},200,req)}if(a==='track_share'){if(s.phase==='final'){const pv=typeof b.provider==='string'&&(ALLOWED_PROVIDER_KEYS.has(b.provider)||b.provider==='tmdb_fallback')?b.provider:null;trackEvent({session_id:sid(s),event_type:'whatsapp_shared',mode:s.mode,draw_kind:pv},s)}return response({ok:true},200,req)}if(a==='watch_providers'||a==='watch_links'){if(s.watchLinks?.chosenId===String(s.chosen?.id))return response(s.watchLinks,200,req);const wp=await resolveWatchProviders(s,tmdbToken);s.watchLinks=wp;const saved=await db('PATCH','?id=eq.'+row.id+'&version=eq.'+row.version,{version:row.version+1,data:s});if(saved.length)return response(wp,200,req);continue}if(a==='watch_direct'){if(p.id!==s.host)err('Solo el anfitrión puede obtener el enlace directo.',403);if(s.phase!=='final'||!s.chosen)err('No hay película elegida.',409);if(s.watchLinks?.chosenId===String(s.chosen.id)&&s.watchLinks.directChecked)return response(s.watchLinks,200,req);const wl=await watchLinks(s,tmdbToken,Deno.env.get('WATCHMODE_API_KEY'));s.watchLinks=wl;const saved=await db('PATCH','?id=eq.'+row.id+'&version=eq.'+row.version,{version:row.version+1,data:s});if(saved.length)return response(wl,200,req);continue}await mutate(s,p,a,b,tmdbToken)}
  if(s.phase==='closed'){const out=await db('PATCH','?id=eq.'+row.id+'&version=eq.'+row.version,{data:s,version:row.version+1,expires_at:new Date().toISOString()});if(out.length)return response({closed:true},200,req);continue}
  const out=await db('PATCH','?id=eq.'+row.id+'&version=eq.'+row.version,{version:row.version+1,data:s});if(out.length){if(a==='leave')return response({left:true},200,req);return response(view(s,p,row.id,row.expires_at),200,req)}}
  err('La sala cambió mientras respondías. Intenta nuevamente.',409)

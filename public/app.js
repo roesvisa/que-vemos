@@ -32,6 +32,10 @@ async function loadWatchLinks(s){
   watchState={key,loading:false,data:{providers:[],fallbackUrl:null,hasDirect:false,directChecked:false}};
  }
 }
+function trackMetric(action,data={}){
+ if(!API||!roomId||!token||isTestSession())return;
+ fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,room:roomId,token,...data}),keepalive:true}).catch(()=>{});
+}
 async function openDirectWatch(preferredKey=''){
  const s=snapshot,m=s?.chosen;if(!s||!m||!s.me?.host)return;
  const key=s.id+':'+m.id;
@@ -40,7 +44,7 @@ async function openDirectWatch(preferredKey=''){
   const list=current.providers||[];
   const hit=preferredKey?list.find(p=>p.key===preferredKey&&safeHttps(p.url)):list.find(p=>p.direct&&safeHttps(p.url));
   const target=safeHttps(hit?.url)||safeHttps(current.fallbackUrl);
-  if(target)window.open(target,'_blank','noopener,noreferrer');
+  if(target){trackMetric('track_platform',{provider:hit?.key||'tmdb_fallback'});window.open(target,'_blank','noopener,noreferrer')}
   return;
  }
  const win=window.open('about:blank','_blank');
@@ -53,7 +57,7 @@ async function openDirectWatch(preferredKey=''){
   const list=data.providers||[];
   const hit=preferredKey?list.find(p=>p.key===preferredKey&&safeHttps(p.url)):list.find(p=>p.direct&&safeHttps(p.url));
   const target=safeHttps(hit?.url)||safeHttps(data.fallbackUrl);
-  if(target){if(win)win.location.href=target;else window.open(target,'_blank','noopener,noreferrer')}
+  if(target){trackMetric('track_platform',{provider:hit?.key||'tmdb_fallback'});if(win)win.location.href=target;else window.open(target,'_blank','noopener,noreferrer')}
   else if(win)win.close();
  }catch{
   watchState={key,loading:false,data:current||{providers:[],fallbackUrl:null,hasDirect:false}};
@@ -84,6 +88,7 @@ async function shareFinalWhatsapp(s){
  const msg=directUrl
   ?(hit?'Hoy vemos *'+m.title+'*'+year+' en '+hit.name+':\n'+directUrl:'Hoy vemos *'+m.title+'*'+year+':\n'+directUrl)
   :'Hoy vemos *'+m.title+'*'+year;
+ trackMetric('track_share',{provider:hit?.key||(directUrl?'tmdb_fallback':'')});
  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer');
 }
 function watchStripHtml(s){
@@ -101,8 +106,8 @@ function watchStripHtml(s){
   const directUrl=safeHttps(p.url);
   const logo=safeHttps(p.logo);
   const inner=(logo?'<img class="watch-logo" src="'+esc(logo)+'" alt="" loading="lazy">':'')+'<span>'+esc(p.name)+'</span>';
-  if(directUrl)return '<a class="watch-chip is-direct" href="'+esc(directUrl)+'" target="_blank" rel="noopener noreferrer">'+inner+'</a>';
-  if(data.directChecked&&fallback)return '<a class="watch-chip" href="'+esc(fallback)+'" target="_blank" rel="noopener noreferrer">'+inner+'</a>';
+  if(directUrl)return '<a class="watch-chip is-direct" href="'+esc(directUrl)+'" target="_blank" rel="noopener noreferrer" onclick="trackMetric(\'track_platform\',{provider:\''+esc(p.key)+'\'})">'+inner+'</a>';
+  if(data.directChecked&&fallback)return '<a class="watch-chip" href="'+esc(fallback)+'" target="_blank" rel="noopener noreferrer" onclick="trackMetric(\'track_platform\',{provider:\'tmdb_fallback\'})">'+inner+'</a>';
   return '<button type="button" class="watch-chip" onclick="openDirectWatch(\''+esc(p.key)+'\')">'+inner+'</button>';
  }).join('');
  return '<div class="watch-strip" aria-label="También en"><span class="watch-label">También en</span><div class="watch-chips">'+chips+'</div></div>';
@@ -122,12 +127,12 @@ function watchFootHtml(s){
   const directUrl=safeHttps(primary.url);
   const label=loading&&data?'Abriendo…':'Ver en '+esc(primary.name);
   const cta=directUrl
-   ?'<a class="btn primary watch-cta" href="'+esc(directUrl)+'" target="_blank" rel="noopener noreferrer">'+(logo?'<img class="watch-cta-logo" src="'+esc(logo)+'" alt="">':'')+'<span>'+label+'</span></a>'
+   ?'<a class="btn primary watch-cta" href="'+esc(directUrl)+'" target="_blank" rel="noopener noreferrer" onclick="trackMetric(\'track_platform\',{provider:\''+esc(primary.key)+'\'})">'+(logo?'<img class="watch-cta-logo" src="'+esc(logo)+'" alt="">':'')+'<span>'+label+'</span></a>'
    :'<button type="button" class="primary watch-cta-btn" '+(loading?'disabled':'')+' onclick="openDirectWatch(\''+esc(primary.key)+'\')">'+(logo?'<img class="watch-cta-logo" src="'+esc(logo)+'" alt="">':'')+'<span>'+label+'</span></button>';
   return cta+(s.mode==='group'?waBtn:'')+btn('Salir','home()','ghost');
  }
  if(fallback){
-  return '<a class="btn primary watch-cta" href="'+esc(fallback)+'" target="_blank" rel="noopener noreferrer"><span>Dónde verla</span></a>'+(s.mode==='group'?waBtn:'')+btn('Salir','home()','ghost');
+  return '<a class="btn primary watch-cta" href="'+esc(fallback)+'" target="_blank" rel="noopener noreferrer" onclick="trackMetric(\'track_platform\',{provider:\'tmdb_fallback\'})"><span>Dónde verla</span></a>'+(s.mode==='group'?waBtn:'')+btn('Salir','home()','ghost');
  }
  return (s.mode==='group'?waBtn:'')+btn('Salir','home()');
 }

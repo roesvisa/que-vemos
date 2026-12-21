@@ -18,6 +18,9 @@ const SECTION_DEFS = [
   { id: 'locations', title: 'Ciudad y país aproximado', what: 'Ubicación aproximada inferida desde cabeceras de red al crear la sala, sin GPS ni guardar la IP.', use: 'Te muestra en qué ciudades o países tiene más movimiento tu app.' },
   { id: 'mode', title: 'Modo de uso', what: 'Compara cuántas salas se crean para ver solo versus en compañía.', use: 'Ej.: si la mayoría usa «En compañía», prioriza mejoras en invitaciones y sorteos.' },
   { id: 'final', title: 'Botón final pulsado', what: 'Cuenta cuántas veces se confirmó una película con «¡Veremos esta!» (grupo) o «¡Veré esta!» (solo).', use: 'Sirve para comparar conversiones finales entre ambos modos.' },
+  { id: 'platformsSelected', title: 'Plataformas elegidas (formulario)', what: 'Qué plataformas de streaming marcan los usuarios al iniciar (o «Todas»).', use: 'Muestra qué catálogos usa más tu audiencia para priorizar filtros e integraciones.' },
+  { id: 'platformsOpened', title: 'Plataformas abiertas (final)', what: 'Cuántas veces el anfitrión presionó «Ver en [Plataforma]» o «Dónde verla» en la pantalla final.', use: 'Indica qué plataformas convierten realmente en reproducción y dónde conviene cuidar créditos de Watchmode.' },
+  { id: 'whatsappShares', title: 'Compartido por WhatsApp', what: 'Total de veces que se pulsó «Compartir por WhatsApp» en la pantalla final y cuántas sesiones distintas lo hicieron.', use: 'Mide cuánto se comparte el resultado final fuera de la app (boca a boca).' },
   { id: 'draw', title: 'Sorteo usado', what: 'Muestra cuántas veces usaron la moneda (2 coincidencias) frente a la ruleta (3 o más).', use: 'Te indica qué mecánica de azar se activa más en las partidas.' },
   { id: 'duration', title: 'Duración preferida', what: 'Tiempo máximo de película que eligen al crear la sala.', use: 'Ej.: si casi todos eligen «Hasta 2 h», puedes destacar esa opción por defecto.' },
   { id: 'topWant', title: 'Categorías más usadas', what: 'Las 6 categorías que más eligen en «¿Qué te gustaría ver?».', use: 'Muestra qué gustos dominan para inspirar portada y mejoras.' },
@@ -128,6 +131,8 @@ function renderDashboard(data, key) {
   const modeBars = [{ name: 'En compañía', count: t.group }, { name: 'Solo', count: t.solo }];
   const drawBars = [{ name: 'Ruleta (3+)', count: data.draws.wheel }, { name: 'Moneda (2)', count: data.draws.coin }];
   const finalBars = [{ name: '¡Veremos esta!', count: t.finalGroup || 0 }, { name: '¡Veré esta!', count: t.finalSolo || 0 }];
+  const wa = data.whatsappShares || { total: 0, uniqueSessions: 0 };
+  const waBars = [{ name: 'Total de envíos', count: wa.total || 0 }, { name: 'Sesiones que compartieron', count: wa.uniqueSessions || 0 }];
   const pickedViaBars = [{ name: 'Directo del carrusel', count: pv.direct || 0 }, { name: 'Por desempate votado', count: pv.tiebreak || 0 }, { name: 'Por ruleta', count: pv.wheel || 0 }, { name: 'Por moneda', count: pv.coin || 0 }];
   const noMatchBars = [{ name: 'Sin acuerdo al votar', count: nm.voteNoMatch || 0 }, { name: 'Sin catálogo TMDB', count: nm.catalogEmpty || 0 }];
   const rec = data.recovery || { affected: 0, retried: 0, recovered: 0, repeated: 0, abandoned: 0, recoveryRate: 0 };
@@ -152,6 +157,9 @@ function renderDashboard(data, key) {
     locations: sectionCard('locations', bars(data.locations || [], '')),
     mode: sectionCard('mode', bars(modeBars, 'cyan')),
     final: sectionCard('final', bars(finalBars, '')),
+    platformsSelected: sectionCard('platformsSelected', bars(data.platformsSelected || [], 'cyan')),
+    platformsOpened: sectionCard('platformsOpened', bars(data.platformsOpened || [], '')),
+    whatsappShares: sectionCard('whatsappShares', bars(waBars, '')),
     draw: sectionCard('draw', bars(drawBars, '')),
     duration: sectionCard('duration', bars(durItems, 'cyan')),
     topWant: sectionCard('topWant', bars(topWant, '')),
