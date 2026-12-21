@@ -417,6 +417,26 @@ input {width:100%;background:var(--panel);border:1px solid var(--line-control);b
 @keyframes burstSpark {0%{opacity:1;transform:rotate(calc(var(--i) * 36deg)) translateY(-8px) scale(1)}100%{opacity:0;transform:rotate(calc(var(--i) * 36deg)) translateY(-58px) scale(.3)}}
 @keyframes toastPop {0%{opacity:0;transform:translateY(6px) scale(.9)}16%{opacity:1;transform:translateY(0) scale(1.04)}28%{transform:scale(1)}78%{opacity:1}100%{opacity:.9;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.match-burst,.match-toast{animation:none}.match-burst{display:none}}
+/* Unanimous tiebreak celebration (GPU-composited transform + opacity only) */
+.unanimous-pill {display:inline-flex;align-items:center;gap:6px;margin:0 auto 6px;padding:6px 14px;border-radius:999px;background:rgba(212,255,0,.18);border:1px solid rgba(212,255,0,.72);color:#F3FFB2;font-size:12px;font-weight:800;letter-spacing:.03em;animation:unanimousPill 1.1s cubic-bezier(.22,1,.36,1) both}
+.picked-poster-wrap {position:relative;display:inline-grid;place-items:center;isolation:isolate;margin:4px auto}
+.chosen-movie.play-fx .unanimous-poster {border:2px solid rgba(212,255,0,.85);animation:pickedPop .7s cubic-bezier(.22,1.28,.36,1) both}
+.chosen-movie.is-unanimous .unanimous-poster {border:2px solid rgba(212,255,0,.72)}
+.unanimous-fx {position:absolute;inset:0;pointer-events:none;z-index:-1}
+.unanimous-ring {position:absolute;inset:-10px;border-radius:26px;border:2px solid rgba(212,255,0,.75);opacity:0;transform:scale(.82);will-change:transform,opacity;animation:unanimousRing 1.35s cubic-bezier(.16,1,.3,1) both}
+.unanimous-sparks {position:absolute;left:50%;top:50%;width:1px;height:1px}
+.unanimous-sparks span {position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:2px;background:#D4FF00;opacity:0;will-change:transform,opacity;animation:sparkFly var(--du,1.2s) cubic-bezier(.16,.84,.3,1) var(--dl,0s) both}
+.unanimous-sparks span:nth-child(2n) {width:6px;height:6px;border-radius:50%;background:#FF2E93}
+.unanimous-sparks span:nth-child(3n) {width:7px;height:7px;border-radius:50%;background:#00D4DE}
+.unanimous-sparks span:nth-child(4n) {width:5px;height:10px;border-radius:3px;background:#F7FFB5}
+.poster-shimmer {position:absolute;inset:0;border-radius:18px;overflow:hidden;pointer-events:none;z-index:2}
+.poster-shimmer::before {content:"";position:absolute;inset:-20% -60%;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.32) 50%,transparent 65%);transform:translate3d(-120%,0,0);will-change:transform;animation:shimmerSweep 1.15s ease-out .15s both}
+@keyframes unanimousPill {0%{opacity:0;transform:translate3d(0,10px,0) scale(.86)}60%{opacity:1;transform:translate3d(0,0,0) scale(1.04)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes pickedPop {0%{opacity:.6;transform:scale(.88)}65%{opacity:1;transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}
+@keyframes unanimousRing {0%{opacity:.95;transform:scale(.85)}100%{opacity:0;transform:scale(1.42)}}
+@keyframes sparkFly {0%{opacity:0;transform:rotate(var(--a)) translate3d(0,-14px,0) scale(.5)}18%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translate3d(0,calc(var(--d) * -1),0) rotate(120deg) scale(.25)}}
+@keyframes shimmerSweep {0%{transform:translate3d(-120%,0,0)}100%{transform:translate3d(120%,0,0)}}
+@media(prefers-reduced-motion:reduce){.unanimous-fx,.poster-shimmer{display:none}.unanimous-pill,.chosen-movie.play-fx .unanimous-poster{animation:none}}
 @keyframes auraSpin {from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @keyframes auraPulse {0%,100%{opacity:.52;transform:scale(.96)}50%{opacity:.95;transform:scale(1.03)}}
 @media(prefers-reduced-motion:reduce){.final-card-aura,.final-card-aura::before{animation:none}}
