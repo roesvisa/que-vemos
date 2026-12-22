@@ -198,8 +198,6 @@ const specificPlatformKeys=platformList.slice(1).map(([k])=>k);
 const tvOnlyGenres=['Acción','Aventura','Animación','Comedia','Crimen','Documental','Drama','Fantasía','Misterio','Ciencia ficción','Bélica','Western','Familia','Reality'];
 const docGenres=['Historia','Naturaleza','Crimen real','Ciencia','Espacio','Música','Deportes','Comida','Sociedad','Arte'];
 const realityGenres=['Cocina','Moda','Competencia','Citas','Supervivencia','Hogar','Viajes','Música'];
-const docIcon=lineIcon('<circle cx="12" cy="12" r="9"/><path d="M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18M3.5 9h17M3.5 15h17"/>');
-const realityIcon=lineIcon('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8M12 18v3M9 10l3 2 3-2"/>');
 const formatLabels={movie:'Película',tv:'Serie',doc:'Documental',reality:'Reality'};
 const isTvLike=t=>t==='tv'||t==='reality';
 const tvStatusMap={'Ended':['Finalizada','ended'],'Returning Series':['En emisión','airing'],'Canceled':['Cancelada','canceled'],'In Production':['En producción','airing'],'Planned':['Planeada','airing']};
@@ -279,6 +277,8 @@ const soloIcon=lineIcon('<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0
 const groupIcon=lineIcon('<circle cx="8" cy="8" r="3.5"/><path d="M1.5 21v-2a6.5 6.5 0 0 1 13 0v2M16 4.5a3.5 3.5 0 0 1 0 7M17 15a6.5 6.5 0 0 1 5.5 6"/>');
 const movieIcon=lineIcon('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M17 9h4M3 15h4M17 15h4"/>');
 const seriesIcon=lineIcon('<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M8 21h8M12 19v2M9 10l6 2.5L9 15z"/>');
+const docIcon=lineIcon('<circle cx="12" cy="12" r="9"/><path d="M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18M3.5 9h17M3.5 15h17"/>');
+const realityIcon=lineIcon('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8M12 18v3M9 10l3 2 3-2"/>');
 const brandIcon='<img class="brand-mark" src="/logo.svg" width="484" height="391" alt="">';
 const genreShapes={
   'Acción':'<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>',
