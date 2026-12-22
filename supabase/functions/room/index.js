@@ -60,7 +60,7 @@ async function catalog(s,token){if(!token){const all=fallback.filter(m=>!s.seen.
  const allowedIds=[...new Set(allowed.map(g=>gMap[g]).filter(Boolean))];
  const excludedIds=[...new Set(excluded.map(g=>gMap[g]).filter(Boolean))].filter(id=>!allowedIds.includes(id));
  const minYear=Math.max(1,...s.people.map(p=>p.prefs.year)).toString().padStart(4,'0')+'-01-01',maxDate=new Date().toISOString().slice(0,10);
- const base={language:'es-ES',include_adult:false,sort_by:'popularity.desc','vote_count.gte':isTv?20:30,without_genres:excludedIds.join(',')};
+ const base={language:'es-MX',include_adult:false,sort_by:'popularity.desc','vote_count.gte':isTv?20:30,without_genres:excludedIds.join(',')};
  if(allowedIds.length)base.with_genres=allowedIds.join('|');
  if(isTv){base['first_air_date.gte']=minYear;base['first_air_date.lte']=maxDate}
  else{base['primary_release_date.gte']=minYear;base['primary_release_date.lte']=maxDate;if(s.duration==='long')base['with_runtime.gte']=121;else if(s.duration!=='any')base['with_runtime.lte']=s.duration}
@@ -71,7 +71,7 @@ async function catalog(s,token){if(!token){const all=fallback.filter(m=>!s.seen.
  const discLimit=isTv&&s.maxSeasons?18:12;
  const coreCand=sorted.slice(0,coreLimit);
  const discCand=shuffle(sorted.slice(coreLimit)).slice(0,discLimit);
- const fetchDetail=async m=>{if(isTv){const d=await tmdb('tv/'+m.id,{language:'es-ES'},token);return {...m,minutes:0,seasons:d.number_of_seasons||0,episodes:d.number_of_episodes||0,status:d.status||'',inProduction:!!d.in_production,genres:mapTvGenres((d.genres||[]).map(g=>g.id))}}const d=await tmdb('movie/'+m.id,{language:'es-ES'},token);return {...m,minutes:d.runtime||0,genres:(d.genres||[]).map(g=>genreNames[g.id]).filter(Boolean)}};
+ const fetchDetail=async m=>{if(isTv){const d=await tmdb('tv/'+m.id,{language:'es-MX'},token);return {...m,minutes:0,seasons:d.number_of_seasons||0,episodes:d.number_of_episodes||0,status:d.status||'',inProduction:!!d.in_production,genres:mapTvGenres((d.genres||[]).map(g=>g.id))}}const d=await tmdb('movie/'+m.id,{language:'es-MX'},token);return {...m,minutes:d.runtime||0,genres:(d.genres||[]).map(g=>genreNames[g.id]).filter(Boolean)}};
  const fetchBatch=async(cands,target)=>{const out=[];for(let i=0;i<cands.length&&out.length<target;i+=5){const batch=await Promise.all(cands.slice(i,i+5).map(fetchDetail));out.push(...batch.filter(m=>eligible(m,s)))}return out};
  const coreDetails=await fetchBatch(coreCand,ROUND_SIZE);
  const discTarget=Math.max(0,ROUND_SIZE-Math.min(coreDetails.length,CORE_SIZE));
@@ -180,19 +180,21 @@ async function fetchWatchmodeQuota(){
   return {configured:true,quota,used,remaining:Math.max(0,quota-used)};
  }catch(e){console.error('watchmode status fail',e?.name);return {configured:true,error:'Sin conexión'}}
 }
-async function adminMetrics(){
+async function adminMetrics(range='all'){
  const {url,key}=dbConfig();
  const [r,watchmode]=await Promise.all([
   fetch(url+'/rest/v1/analytics_events?select=session_id,event_type,mode,duration,people_count,want,avoid,year_min,round_num,matches_count,draw_kind,picked_via,country,city,metadata,created_at&order=created_at.desc&limit=5000',{headers:{apikey:key,Authorization:'Bearer '+key},signal:AbortSignal.timeout(8000)}),
   fetchWatchmodeQuota()
  ]);
  if(!r.ok){console.error('metrics status',r.status);err('No pudimos leer las métricas. ¿Ya ejecutaste la migración de analytics_events?',503)}
- const rows=await r.json();
+ const allRows=await r.json();
  const now=Date.now(),day=86400000,week=7*day;
+ const rangeMs=range==='today'?day:range==='7d'?week:range==='30d'?30*day:null;
+ const rows=rangeMs?allRows.filter(e=>now-Date.parse(e.created_at)<=rangeMs):allRows;
  const totals={rooms:0,solo:0,group:0,prefsConfirmed:0,roundsStarted:0,roundsEmpty:0,voteNoMatch:0,roundsResults:0,moviesChosen:0,finalSolo:0,finalGroup:0,distinctSessions:0,last24h:0,last7d:0};
  const sessions=new Map();
- const durations={90:0,120:0,long:0,any:0},draws={coin:0,wheel:0},pickedVia={direct:0,coin:0,wheel:0,tiebreak:0},want={},avoid={},years={},locationCounts={},platformsSelected={},platformsOpened={},proximityCounts={same_network:0,same_city:0,different_city:0,different_country:0},waSessions=new Set();
- let waTotal=0;
+ const durations={90:0,120:0,long:0,any:0},draws={coin:0,wheel:0},pickedVia={direct:0,coin:0,wheel:0,tiebreak:0},want={},avoid={},years={},locationCounts={},platformsSelected={},platformsOpened={},proximityCounts={same_network:0,same_city:0,different_city:0,different_country:0},waSessions=new Set(),sourceCounts={},campaignCounts={},mediaTypeCounts={movie:0,tv:0};
+ let waTotal=0,landings=0,starts=0,returningRooms=0,newRooms=0;
  const provLabel=k=>k==='all'?'Todas':k==='tmdb_fallback'?'TMDB / JustWatch':(PROVIDER_LABELS[k]||k);
  const hourCounts=Array(24).fill(0),dayLabels=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],dayCounts=Array(7).fill(0);
  const hourFmt=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Santiago',hour:'2-digit',hour12:false});
@@ -232,6 +234,17 @@ async function adminMetrics(){
    }
    const loc=e.city&&e.country?e.city+', '+e.country:e.city||e.country||'Sin dato';
    locationCounts[loc]=(locationCounts[loc]||0)+1;
+   const md=e.metadata||{};
+   if(md.media_type==='tv')mediaTypeCounts.tv++;else if(md.media_type==='movie')mediaTypeCounts.movie++;
+   if(md.returning===true)returningRooms++;else if(md.returning===false)newRooms++;
+   const src=cleanLabel(md.utm_source)||cleanLabel(md.referrer)||'Directo';
+   sourceCounts[src]=(sourceCounts[src]||0)+1;
+   const camp=cleanLabel(md.utm_campaign);
+   if(camp)campaignCounts[camp]=(campaignCounts[camp]||0)+1;
+  }else if(e.event_type==='landing_view'){
+   landings++;
+  }else if(e.event_type==='start_clicked'){
+   starts++;
   }else if(e.event_type==='prefs_confirmed'){
    totals.prefsConfirmed++;
    for(const g of e.want||[])if(Object.hasOwn(want,g))want[g]++;
@@ -345,6 +358,11 @@ async function adminMetrics(){
   platformsOpened:sortDesc(platformsOpened),
   whatsappShares:{total:waTotal,uniqueSessions:waSessions.size},
   proximity:proximityCounts,
+  acquisition:{landings,starts,rooms:totals.rooms,landingToRoomPct:landings?Math.round((totals.rooms/landings)*100):0,returningRooms,newRooms},
+  sources:sortDesc(sourceCounts).slice(0,8),
+  campaigns:sortDesc(campaignCounts).slice(0,8),
+  mediaTypes:[{name:'Película',count:mediaTypeCounts.movie},{name:'Serie',count:mediaTypeCounts.tv}],
+  range,
   watchmode
  };
 }
@@ -509,12 +527,24 @@ async function watchLinks(s,tmdbToken,watchmodeKey){
  const hasDirect=sorted.some(p=>p.direct);
  return {...base,chosenId:String(m.id),providers:sorted.slice(0,5),hasDirect,source:hasDirect?'watchmode':sorted.length||base.fallbackUrl?'tmdb':'none'};
 }
+const cleanLabel=v=>{const s=String(v||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,48);return s||null};
+function cleanAttribution(raw){
+ if(!raw||typeof raw!=='object')return {};
+ return {
+  utm_source:cleanLabel(raw.utm_source),
+  utm_medium:cleanLabel(raw.utm_medium),
+  utm_campaign:cleanLabel(raw.utm_campaign),
+  referrer:cleanLabel(raw.referrer),
+  returning:typeof raw.returning==='boolean'?raw.returning:null
+ };
+}
 async function handler(req){const origin=req.headers.get('origin');if(origin&&!allowedOrigins().includes(origin))return response({error:'Origen no autorizado.'},403,req);if(req.method==='OPTIONS')return new Response(null,{headers:corsHeaders(req)});if(req.method!=='POST')return response({error:'Método no permitido'},405,req);try{const contentLength=Number(req.headers.get('content-length'));if(Number.isFinite(contentLength)&&contentLength>MAX_BODY_BYTES)err('Solicitud demasiado grande.',413);const text=await req.text();if(new TextEncoder().encode(text).length>MAX_BODY_BYTES)err('Solicitud demasiado grande.',413);const b=JSON.parse(text),a=b.action;checkRateLimit(req,a);
- if(a==='admin_metrics'){const expected=Deno.env.get('ADMIN_METRICS_KEY');if(!expected)err('Clave de administrador no configurada.',503);if(!safeEqual(b.adminKey,expected))err('Clave incorrecta.',401);return response(await adminMetrics(),200,req)}
+ if(a==='admin_metrics'){const expected=Deno.env.get('ADMIN_METRICS_KEY');if(!expected)err('Clave de administrador no configurada.',503);if(!safeEqual(b.adminKey,expected))err('Clave incorrecta.',401);const rg=['today','7d','30d','all'].includes(b.range)?b.range:'all';return response(await adminMetrics(rg),200,req)}
  if(a==='admin_reset_metrics'){const expected=Deno.env.get('ADMIN_METRICS_KEY');if(!expected)err('Clave de administrador no configurada.',503);if(!safeEqual(b.adminKey,expected))err('Clave incorrecta.',401);return response(await adminResetMetrics(),200,req)}
+ if(a==='track_landing'||a==='track_start'){if(b.isTest===true)return response({ok:true},200,req);const attr=cleanAttribution(b.attribution);trackEvent({event_type:a==='track_landing'?'landing_view':'start_clicked',metadata:attr});return response({ok:true},200,req)}
  if(!validToken(b.token))err('Sesión no válida.',401);const key=await hash(b.token),tmdbToken=Deno.env.get('TMDB_READ_TOKEN');
  if(a==='create'){if(!validName(b.name)||!['90','120','long','any'].includes(b.duration)||!uuid(b.room))err('Datos de sala inválidos.');const mediaType=b.mediaType==='tv'?'tv':'movie',rawMaxSeasons=Number(b.maxSeasons),maxSeasons=mediaType==='tv'&&Number.isInteger(rawMaxSeasons)&&rawMaxSeasons>=1&&rawMaxSeasons<=9?rawMaxSeasons:0;
-const p=person(b.name,key),isTest=b.isTest===true,geo=extractGeo(req,b);p.net={h:await netHash(b.room,req),c:geo.country,city:geo.city};const s={mode:b.mode==='solo'?'solo':'group',mediaType,maxSeasons,isTest,analyticsSessionId:isTest?null:crypto.randomUUID(),host:p.id,people:[p],phase:'preferences',duration:mediaType==='tv'?'any':b.duration,providers:normalizeProviders(b.providers),watchRegion:geo.country||'CL',source:tmdbToken?'tmdb':'demo',round:0,movies:[],seen:[],matches:[],chosen:null};const existing=await db('GET','?id=eq.'+b.room+'&select=*');if(existing.length){const d=existing[0],member=d.data.people.find(q=>q.key===key);if(member&&Date.parse(d.expires_at)>Date.now())return response(view(d.data,member,d.id,d.expires_at),200,req);err('Sala no disponible.',409)}const rows=await db('POST','',{id:b.room,data:s});trackEvent({session_id:s.analyticsSessionId,event_type:'room_created',mode:s.mode,duration:s.duration,country:geo.country,city:geo.city},s);trackEvent({session_id:s.analyticsSessionId,event_type:'platforms_selected',mode:s.mode,metadata:{providers:s.providers,media_type:s.mediaType}},s);return response(view(s,p,b.room,rows[0].expires_at),200,req)}
+const p=person(b.name,key),isTest=b.isTest===true,geo=extractGeo(req,b),attr=cleanAttribution(b.attribution);p.net={h:await netHash(b.room,req),c:geo.country,city:geo.city};const s={mode:b.mode==='solo'?'solo':'group',mediaType,maxSeasons,isTest,analyticsSessionId:isTest?null:crypto.randomUUID(),host:p.id,people:[p],phase:'preferences',duration:mediaType==='tv'?'any':b.duration,providers:normalizeProviders(b.providers),watchRegion:geo.country||'CL',source:tmdbToken?'tmdb':'demo',round:0,movies:[],seen:[],matches:[],chosen:null};const existing=await db('GET','?id=eq.'+b.room+'&select=*');if(existing.length){const d=existing[0],member=d.data.people.find(q=>q.key===key);if(member&&Date.parse(d.expires_at)>Date.now())return response(view(d.data,member,d.id,d.expires_at),200,req);err('Sala no disponible.',409)}const rows=await db('POST','',{id:b.room,data:s});trackEvent({session_id:s.analyticsSessionId,event_type:'room_created',mode:s.mode,duration:s.duration,country:geo.country,city:geo.city,metadata:{media_type:s.mediaType,...attr}},s);trackEvent({session_id:s.analyticsSessionId,event_type:'platforms_selected',mode:s.mode,metadata:{providers:s.providers,media_type:s.mediaType}},s);return response(view(s,p,b.room,rows[0].expires_at),200,req)}
  if(!uuid(b.room))err('Invitación no válida.',404);
  for(let attempt=0;attempt<4;attempt++){const rows=await db('GET','?id=eq.'+b.room+'&select=*');const row=rows[0];if(!row||Date.parse(row.expires_at)<=Date.now())err('La sala ha caducado o fue cerrada.',404);const s=row.data;let p=s.people.find(q=>q.key===key);
  if(a==='join'){if(p)return response(view(s,p,row.id,row.expires_at),200,req);if(s.mode==='solo')err('Esta sesión es individual.',403);if(s.phase!=='preferences'||s.round!==0)err('La sala ya comenzó.',409);if(s.people.length>=6)err('La sala está completa.',409);if(!validName(b.name))err('Ingresa un nombre.');p=person(b.name,key);const jGeo=extractGeo(req,b);p.net={h:await netHash(row.id,req),c:jGeo.country,city:jGeo.city};s.people.push(p)}

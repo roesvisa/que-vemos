@@ -8,6 +8,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 
 const SECTION_DEFS = [
   { id: 'watchmode', title: 'Créditos Watchmode', what: 'Saldo mensual en tiempo real consultado directo a Watchmode (/v1/status/, sin descontar créditos).', use: 'Te avisa cuánto cupo te queda para enlaces directos de streaming antes de llegar al límite gratuito.' },
+  { id: 'acquisition', title: 'Adquisición y recurrencia', what: 'Visitas a portada, clics en «Comenzar», salas creadas, conversión visita→sala y usuarios recurrentes (ID anónimo local sin PII).', use: 'Mide si tus publicaciones traen gente y si vuelven una segunda noche.' },
+  { id: 'sources', title: 'Canales (UTM / Referrer)', what: 'De dónde llegan los usuarios que crean una sala (parámetro utm_source o dominio de referencia).', use: 'Muestra qué canal (TikTok, Instagram, WhatsApp, Reddit) genera salas reales.' },
+  { id: 'mediaTypes', title: 'Película vs Serie', what: 'Proporción de salas creadas para elegir película versus serie.', use: 'Te indica si conviene potenciar contenido de series o películas.' },
   { id: 'kpis', title: 'Resumen KPI', what: 'Foto general: éxito global, tiempo hasta elegir, rondas sin coincidencias y actividad reciente.', use: 'Te dice de un vistazo si la app se usa y si cumple su promesa de decidir rápido.' },
   { id: 'funnel', title: 'Embudo de conversión (%)', what: 'Porcentaje de sesiones que avanzan en cada etapa, desde crear la sala hasta confirmar la película.', use: 'Muestra el paso exacto donde más usuarios abandonan para priorizar mejoras.' },
   { id: 'segments', title: 'Solo / Pareja / Grupo', what: 'Compara sesiones, tasa de éxito, tiempo medio y rondas promedio según tamaño del grupo.', use: 'Responde si las parejas (2) se ponen de acuerdo más rápido que los grupos (3+).' },
@@ -32,6 +35,7 @@ const SECTION_DEFS = [
 ];
 
 let settingsOpen = false;
+let currentRange = 'all';
 let openInfo = new Set();
 let lastData = null;
 
@@ -155,7 +159,18 @@ function renderDashboard(data, key) {
   const durItems = data.durations.map(d => ({ name: durLabels[d.key] || d.key, count: d.count }));
   const updated = new Date(data.generatedAt).toLocaleString('es-CL');
 
+  const acq = data.acquisition || { landings: 0, starts: 0, rooms: 0, landingToRoomPct: 0, returningRooms: 0, newRooms: 0 };
+  const acqBars = [
+    { name: 'Visitas portada', count: acq.landings || 0 },
+    { name: 'Clic en Comenzar', count: acq.starts || 0 },
+    { name: 'Salas creadas (' + (acq.landingToRoomPct || 0) + '%)', count: acq.rooms || 0 },
+    { name: 'Primera visita', count: acq.newRooms || 0 },
+    { name: 'Recurrentes', count: acq.returningRooms || 0 }
+  ];
   const sectionHtml = {
+    acquisition: sectionCard('acquisition', bars(acqBars, '')),
+    sources: sectionCard('sources', bars(data.sources || [], 'cyan')),
+    mediaTypes: sectionCard('mediaTypes', bars(data.mediaTypes || [], '')),
     funnel: sectionCard('funnel', funnelBars(data.funnel)),
     segments: sectionCard('segments', segmentsTable(data.segments)),
     pickedVia: sectionCard('pickedVia', bars(pickedViaBars, '')),
@@ -221,6 +236,11 @@ function renderDashboard(data, key) {
 
   const visibleCharts = SECTION_DEFS.filter(s => s.id !== 'kpis' && s.id !== 'watchmode' && !hidden.has(s.id)).map(s => sectionHtml[s.id]).join('');
 
+  const rangeBar = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 14px" role="group" aria-label="Rango de fechas">' +
+    [['today', 'Hoy'], ['7d', '7 días'], ['30d', '30 días'], ['all', 'Todo']].map(([val, lbl]) =>
+      '<button type="button" data-range="' + val + '" class="' + (currentRange === val ? 'primary' : 'secondary') + '" style="width:auto;min-height:36px;padding:6px 14px;font-size:13px">' + lbl + '</button>'
+    ).join('') + '</div>';
+
   root.innerHTML =
     '<header class="metrics-head">' +
     '<div class="logo"><i><img class="brand-mark" src="/logo.svg" alt=""></i> Métricas</div>' +
@@ -232,12 +252,19 @@ function renderDashboard(data, key) {
     '<button type="button" class="ghost" id="logout-btn">Salir</button>' +
     '</div>' +
     '</header>' +
-    '<p class="tiny" style="margin:-10px 0 18px">Actualizado: ' + esc(updated) + ' · Eventos: ' + data.sampleSize + ' · Sesiones únicas: ' + (t.distinctSessions || 0) + '</p>' +
+    '<p class="tiny" style="margin:-10px 0 12px">Actualizado: ' + esc(updated) + ' · Eventos: ' + data.sampleSize + ' · Sesiones únicas: ' + (t.distinctSessions || 0) + '</p>' +
+    rangeBar +
     settingsPanel +
     wmHtml +
     kpiHtml +
     (visibleCharts ? '<div class="sections-grid">' + visibleCharts + '</div>' : '<p class="tiny">Todas las secciones están ocultas. Ábrelas desde «Configurar».</p>');
 
+  root.querySelectorAll('[data-range]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentRange = btn.dataset.range;
+      loadMetrics(key);
+    });
+  });
   root.querySelector('#settings-btn').addEventListener('click', () => {
     settingsOpen = !settingsOpen;
     renderDashboard(lastData, key);
@@ -294,7 +321,7 @@ async function loadMetrics(key) {
     const r = await fetch(API, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'admin_metrics', adminKey: key })
+      body: JSON.stringify({ action: 'admin_metrics', adminKey: key, range: currentRange })
     });
     const data = await r.json();
     if (!r.ok) {
