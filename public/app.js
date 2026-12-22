@@ -130,11 +130,15 @@ async function shareFinalWhatsapp(s){
  trackMetric('track_share',{provider:hit?.key||(directUrl?'tmdb_fallback':'')});
  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer');
 }
-function watchStripHtml(s){
- const m=s?.chosen;if(!m||!s.me?.host)return '';
+function effectiveWatchData(s){
+ const m=s?.chosen;if(!m)return null;
  const key=s.id+':'+m.id;
- if(watchState.key!==key)return '';
- const data=watchState.data;
+ if(watchState.key===key&&watchState.data)return watchState.data;
+ if(s.watchLinks?.chosenId===String(m.id))return s.watchLinks;
+ return null;
+}
+function watchStripHtml(s){
+ const data=effectiveWatchData(s);
  if(!data)return '';
  const allProviders=(data.providers||[]).filter(p=>p&&p.name);
  const primaryProvider=allProviders.find(p=>p.direct&&safeHttps(p.url))||allProviders[0]||null;
@@ -147,33 +151,39 @@ function watchStripHtml(s){
   const inner=(logo?'<img class="watch-logo" src="'+esc(logo)+'" alt="" loading="lazy">':'')+'<span>'+esc(p.name)+'</span>';
   if(directUrl)return '<a class="watch-chip is-direct" href="'+esc(directUrl)+'" target="_blank" rel="noopener noreferrer" onclick="trackMetric(\'track_platform\',{provider:\''+esc(p.key)+'\'})">'+inner+'</a>';
   if(data.directChecked&&fallback)return '<a class="watch-chip" href="'+esc(fallback)+'" target="_blank" rel="noopener noreferrer" onclick="trackMetric(\'track_platform\',{provider:\'tmdb_fallback\'})">'+inner+'</a>';
-  return '<button type="button" class="watch-chip" onclick="openDirectWatch(\''+esc(p.key)+'\')">'+inner+'</button>';
+  if(s.me?.host)return '<button type="button" class="watch-chip" onclick="openDirectWatch(\''+esc(p.key)+'\')">'+inner+'</button>';
+  return fallback?'<a class="watch-chip" href="'+esc(fallback)+'" target="_blank" rel="noopener noreferrer" onclick="trackMetric(\'track_platform\',{provider:\'tmdb_fallback\'})">'+inner+'</a>':'<span class="watch-chip">'+inner+'</span>';
  }).join('');
  return '<div class="watch-strip" aria-label="También en"><span class="watch-label">También en</span><div class="watch-chips">'+chips+'</div></div>';
 }
 function watchFootHtml(s){
  const m=s?.chosen;if(!m)return btn('Salir','home()');
- if(!s.me?.host)return btn('Salir','home()');
+ const isHost=!!s.me?.host;
  const key=s.id+':'+m.id;
- const data=watchState.key===key?watchState.data:null;
- const loading=watchState.key===key&&watchState.loading;
+ const data=effectiveWatchData(s);
+ const loading=isHost&&watchState.key===key&&watchState.loading;
  const list=data?.providers||[];
  const primary=list.find(p=>p.direct&&safeHttps(p.url))||list[0]||null;
  const fallback=safeHttps(data?.fallbackUrl);
- const waBtn='<button type="button" class="secondary" onclick="shareFinalWhatsapp(snapshot)">Compartir por WhatsApp</button>';
+ const waBtn=isHost&&s.mode==='group'?'<button type="button" class="secondary" onclick="shareFinalWhatsapp(snapshot)">Compartir por WhatsApp</button>':'';
  if(primary){
   const logo=safeHttps(primary.logo);
   const directUrl=safeHttps(primary.url);
   const label=loading&&data?'Abriendo…':'Ver en '+esc(primary.name);
-  const cta=directUrl
-   ?'<a class="btn primary watch-cta" href="'+esc(directUrl)+'" target="_blank" rel="noopener noreferrer" onclick="trackMetric(\'track_platform\',{provider:\''+esc(primary.key)+'\'})">'+(logo?'<img class="watch-cta-logo" src="'+esc(logo)+'" alt="">':'')+'<span>'+label+'</span></a>'
-   :'<button type="button" class="primary watch-cta-btn" '+(loading?'disabled':'')+' onclick="openDirectWatch(\''+esc(primary.key)+'\')">'+(logo?'<img class="watch-cta-logo" src="'+esc(logo)+'" alt="">':'')+'<span>'+label+'</span></button>';
-  return cta+(s.mode==='group'?waBtn:'')+btn('Salir','home()','ghost');
+  let cta='';
+  if(directUrl){
+   cta='<a class="btn primary watch-cta" href="'+esc(directUrl)+'" target="_blank" rel="noopener noreferrer" onclick="trackMetric(\'track_platform\',{provider:\''+esc(primary.key)+'\'})">'+(logo?'<img class="watch-cta-logo" src="'+esc(logo)+'" alt="">':'')+'<span>'+label+'</span></a>';
+  }else if(isHost){
+   cta='<button type="button" class="primary watch-cta-btn" '+(loading?'disabled':'')+' onclick="openDirectWatch(\''+esc(primary.key)+'\')">'+(logo?'<img class="watch-cta-logo" src="'+esc(logo)+'" alt="">':'')+'<span>'+label+'</span></button>';
+  }else if(fallback){
+   cta='<a class="btn primary watch-cta" href="'+esc(fallback)+'" target="_blank" rel="noopener noreferrer" onclick="trackMetric(\'track_platform\',{provider:\'tmdb_fallback\'})">'+(logo?'<img class="watch-cta-logo" src="'+esc(logo)+'" alt="">':'')+'<span>'+label+'</span></a>';
+  }
+  return cta+waBtn+btn('Salir','home()',cta||waBtn?'ghost':'primary');
  }
  if(fallback){
-  return '<a class="btn primary watch-cta" href="'+esc(fallback)+'" target="_blank" rel="noopener noreferrer" onclick="trackMetric(\'track_platform\',{provider:\'tmdb_fallback\'})"><span>Dónde verla</span></a>'+(s.mode==='group'?waBtn:'')+btn('Salir','home()','ghost');
+  return '<a class="btn primary watch-cta" href="'+esc(fallback)+'" target="_blank" rel="noopener noreferrer" onclick="trackMetric(\'track_platform\',{provider:\'tmdb_fallback\'})"><span>Dónde verla</span></a>'+waBtn+btn('Salir','home()','ghost');
  }
- return (s.mode==='group'?waBtn:'')+btn('Salir','home()');
+ return waBtn+btn('Salir','home()',waBtn?'ghost':'primary');
 }
 const ROUTE_PAT=/^\/(sala|preferencias|votacion|resultados)\/([^/]+)\/?$/;
 function parseRoute(pathname=location.pathname,search=location.search){
@@ -380,11 +390,10 @@ function chooseWatchMode(mode){
 function confirmName(){if(!formName.trim()||busy)return;formName=formName.trim();go('setupMedia')}
 function maxSeasonsLabel(v){return v>=10?'Sin preferencia':v===1?'Solo 1 temporada':'Hasta '+v+' temporadas'}
 function chooseMediaType(type){
- const nextTv=isTvLike(type),prevTv=isTvLike(mediaType);
+ const nextTv=isTvLike(type);
  if(mediaType&&mediaType!==type){duration=nextTv?'any':'';maxSeasons=10;draft={want:[],avoid:[],year:null};step=0}
  mediaType=type;
- if(type==='tv'){duration='any';render(false)}
- else if(type==='reality'){duration='any';go('setupPlatforms')}
+ if(nextTv){duration='any';render(false)}
  else{go('setup')}
 }
 function updateMaxSeasons(val){
@@ -995,7 +1004,7 @@ function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'h
  case 'home':trackLandingOnce();html='<div class="home-hero" aria-hidden="true"><div class="home-fan">'+heroMovies.map((m,i)=>poster(m,'','hero',i===3?'high':Math.abs(i-3)>1?'low':'auto')).join('')+'</div></div><div class="intro"><h1>Que <em>elegir qué ver</em> no tome más tiempo que verlo.</h1><p>Encuentra en segundos una película o serie para ver.</p></div>'+foot(btn('Comenzar','startFromHome()')+'<p class="hint">¿Recibiste una invitación? Abre el enlace que te enviaron.</p>');break;
  case 'create':html='<h1 class="setup-heading">¿Con quién vas a ver hoy?</h1><div class="watch-options">'+[['solo','Solo yo',soloIcon],['group','En compañía',groupIcon]].map(([mode,label,icon])=>'<button class="watch-card '+(watchMode===mode?'active':'')+'" onclick="chooseWatchMode('+esc(JSON.stringify(mode))+')" aria-label="'+label+'"><span class="watch-icon">'+icon+'</span><span>'+label+'</span>'+(watchMode===mode?'<span class="genre-check">'+checkIcon+'</span>':'')+'</button>').join('')+'</div>';break;
  case 'setupName':html='<h1 class="setup-heading"><label for="name">¿Cómo te llamas?</label></h1><form id="nameForm" class="name-form" onsubmit="event.preventDefault();confirmName()"><input id="name" maxlength="24" autocomplete="given-name" enterkeyhint="next" placeholder="Ej. Rodrigo" value="'+esc(formName)+'" oninput="formName=this.value;document.querySelector(\'#nameBtn\').disabled=!this.value.trim()"></form>'+foot('<button id="nameBtn" type="submit" form="nameForm" class="primary" '+(!formName.trim()||busy?'disabled':'')+'>Continuar</button>');break;
- case 'setupMedia':{const solo=watchMode==='solo',pct=Math.round(((maxSeasons-1)/9)*100);const seasonsPanel=mediaType==='tv'?'<section class="box seasons-panel" aria-label="Máximo de temporadas"><div class="seasons-title">Máximo de temporadas</div><div class="seasons-value" id="seasons-label" aria-live="polite">'+esc(maxSeasonsLabel(maxSeasons))+'</div><input id="seasons-slider" class="seasons-slider" type="range" min="1" max="10" step="1" value="'+maxSeasons+'" style="--pct:'+pct+'%" oninput="updateMaxSeasons(this.value)" aria-label="Máximo de temporadas"><div class="seasons-ticks" aria-hidden="true"><span>1</span><span>5</span><span>Sin pref.</span></div></section>'+foot(btn('Continuar','go("setupPlatforms")','primary')):'';html='<h1 class="setup-heading">'+(solo?'¿Qué quieres ver hoy?':'¿Qué quieren ver hoy?')+'</h1><div class="watch-options watch-options-grid">'+[['movie','Película',movieIcon],['tv','Serie',seriesIcon],['doc','Documental',docIcon],['reality','Reality',realityIcon]].map(([t,label,icon])=>'<button class="watch-card '+(mediaType===t?'active':'')+'" onclick="chooseMediaType('+esc(JSON.stringify(t))+')" aria-label="'+label+'"><span class="watch-icon">'+icon+'</span><span>'+label+'</span>'+(mediaType===t?'<span class="genre-check">'+checkIcon+'</span>':'')+'</button>').join('')+'</div>'+seasonsPanel;break}
+ case 'setupMedia':{const solo=watchMode==='solo',pct=Math.round(((maxSeasons-1)/9)*100);const seasonsPanel=isTvLike(mediaType)?'<section class="box seasons-panel" aria-label="Máximo de temporadas"><div class="seasons-title">Máximo de temporadas</div><div class="seasons-value" id="seasons-label" aria-live="polite">'+esc(maxSeasonsLabel(maxSeasons))+'</div><input id="seasons-slider" class="seasons-slider" type="range" min="1" max="10" step="1" value="'+maxSeasons+'" style="--pct:'+pct+'%" oninput="updateMaxSeasons(this.value)" aria-label="Máximo de temporadas"><div class="seasons-ticks" aria-hidden="true"><span>1</span><span>5</span><span>Sin pref.</span></div></section>'+foot(btn('Continuar','go("setupPlatforms")','primary')):'';html='<h1 class="setup-heading">'+(solo?'¿Qué quieres ver hoy?':'¿Qué quieren ver hoy?')+'</h1><div class="watch-options watch-options-grid">'+[['movie','Película',movieIcon],['tv','Serie',seriesIcon],['doc','Documental',docIcon],['reality','Reality',realityIcon]].map(([t,label,icon])=>'<button class="watch-card '+(mediaType===t?'active':'')+'" onclick="chooseMediaType('+esc(JSON.stringify(t))+')" aria-label="'+label+'"><span class="watch-icon">'+icon+'</span><span>'+label+'</span>'+(mediaType===t?'<span class="genre-check">'+checkIcon+'</span>':'')+'</button>').join('')+'</div>'+seasonsPanel;break}
  case 'setup':{const solo=watchMode==='solo';html='<h1 class="setup-heading">'+(solo?'¿Cuánto tiempo tienes para ver la película?':'¿Cuánto tiempo tienen para ver la película?')+'</h1><div class="stack">'+Object.entries(durations).map(([k,v])=>'<button class="option '+(duration===k?'active':'')+'" aria-pressed="'+(duration===k)+'" '+(busy?'disabled':'')+' onclick="chooseDuration(\''+k+'\')">'+v+'<span>'+(duration===k?'✓':'○')+'</span></button>').join('')+'</div>';break}
  case 'setupPlatforms':{const solo=watchMode==='solo';html='<h1 class="setup-heading">'+(solo?'¿Dónde la quieres ver?':'¿Dónde la quieren ver?')+'</h1><div class="platform-grid">'+platformList.map(([k,label])=>{const on=selectedProviders.includes(k);return '<button type="button" class="platform-card '+(on?'active':'')+'" aria-pressed="'+on+'" '+(busy?'disabled':'')+' onclick="toggleProvider(\''+k+'\')"><span>'+esc(label)+'</span>'+(on?'<span class="genre-check">'+checkIcon+'</span>':'')+'</button>'}).join('')+'</div>'+foot('<button id="nameBtn" class="primary" '+(busy?'disabled':'')+' onclick="create()">'+(busy?'Preparando…':(solo?'Continuar':'Crear sala'))+'</button>');break}
  case 'join':html=head('Únete a la sala','Ingresa tu nombre para comenzar.')+'<label class="field">Tu nombre<input id="name" maxlength="24" placeholder="Ej. Rodrigo" value="'+esc(formName)+'" oninput="formName=this.value;document.querySelector(\'#nameBtn\').disabled=!this.value.trim()"></label>'+foot('<button id="nameBtn" class="primary" '+(!formName.trim()||busy?'disabled':'')+' onclick="join()">Unirme a la sala</button>');break;
@@ -1008,7 +1017,7 @@ function render(scroll=false){let html='',s=snapshot;let back=page==='create'?'h
  case 'random':{const n=s.matches.length,kind=n===2?'coin':'wheel';html=head('Que el azar decida','')+(kind==='coin'?coinMarkup(s.matches):wheelMarkup(s.matches))+(s.me.host?foot('<button id="draw" class="primary" '+(busy?'disabled':'')+' onclick="draw()">'+(kind==='coin'?'Lanzar una moneda':'Girar ruleta')+'</button>'+btn('Ver coincidencias','go("matches")','secondary')):'');break}
  case 'preview':{const m=localChoice;if(!m){page='matches';render();return}const solo=s.mode==='solo';html='<div class="center chosen-movie">'+head(solo?'¿Veo esta?':'¿Vemos esta?','')+poster(m,'result-poster','thumb','high')+'<div class="movie-title-row centered"><h2>'+esc(m.title)+'</h2>'+ratingBadge(m)+'</div><p>'+esc(mediaMeta(m))+' '+statusBadge(m)+'</p>'+(m.genres?.length?'<div class="pills chosen-pills">'+m.genres.map(g=>'<span class="pill">'+esc(g)+'</span>').join('')+'</div>':'')+'<div class="chosen-description"><p class="chosen-synopsis">'+esc(m.synopsis||'Sin sinopsis disponible.')+'</p><button class="read-more chosen-more" onclick="showSynopsis()">Seguir leyendo</button></div></div>'+foot((s.me.host?btn(solo?'¡Veré esta!':'¡Veremos esta!',"act('final',{movie:"+JSON.stringify(m.id)+"})"):'<p class="hint">Esperando al anfitrión.</p>')+btn('Volver','closePreview()','secondary'));break}
  case 'picked':{const m=s.chosen;if(!m){page='matches';render();return}const solo=s.mode==='solo',isTv=s.mediaType==='tv';const uKey=s.id+':'+s.round+':'+m.id;const isUnanimous=!solo&&!!s.tiebreak?.unanimous;const isMajorityWin=!solo&&!isUnanimous&&!s.tiebreak?.active&&!s.tiebreak?.tied&&s.tiebreak?.winnerVotes>0;const playFx=isUnanimous&&celebratedUnanimous!==uKey;if(playFx)celebratedUnanimous=uKey;const tbBadge=isUnanimous?'<div class="unanimous-pill" role="status">✦ ¡100% de acuerdo! Todos coincidieron</div>':(isMajorityWin?'<div class="majority-pill" role="status">Ganó por mayoría</div>':'');html='<div class="center chosen-movie'+(isUnanimous?' is-unanimous':'')+(playFx?' play-fx':'')+'">'+tbBadge+head(solo?'¿Veo esta?':'¿Vemos esta?','')+'<div class="picked-poster-wrap">'+(playFx?unanimousBurstHtml():'')+poster(m,'result-poster'+(isUnanimous?' unanimous-poster':''),'thumb','high')+(playFx?'<span class="poster-shimmer" aria-hidden="true"></span>':'')+'</div><div class="movie-title-row centered"><h2>'+esc(m.title)+'</h2>'+ratingBadge(m)+'</div><p>'+esc(mediaMeta(m))+' '+statusBadge(m)+'</p>'+(m.genres?.length?'<div class="pills chosen-pills">'+m.genres.map(g=>'<span class="pill">'+esc(g)+'</span>').join('')+'</div>':'')+'<div class="chosen-description"><p class="chosen-synopsis">'+esc(m.synopsis||'Sin sinopsis disponible.')+'</p><button class="read-more chosen-more" onclick="showSynopsis()">Seguir leyendo</button></div></div>'+foot(s.me.host?btn(solo?'¡Veré esta!':'¡Veremos esta!',"act('final')")+btn('Volver','go(pickedFrom)','secondary'):'<p class="hint">Esperando confirmación del anfitrión.</p>'+btn('Ver coincidencias','go("matches")','secondary'));break}
- case 'final':{const m=s.chosen;if(!m){page='matches';render();return}const solo=s.mode==='solo',ft=s.mediaType==='tv'?'¡Serie elegida!':s.mediaType==='doc'?'¡Documental elegido!':s.mediaType==='reality'?'¡Reality elegido!':'¡Película elegida!',fsub=s.mediaType==='tv'?(solo?'Que disfrutes la serie.':'Que disfruten la serie.'):s.mediaType==='doc'?(solo?'Que disfrutes el documental.':'Que disfruten el documental.'):s.mediaType==='reality'?(solo?'Que disfrutes el reality.':'Que disfruten el reality.'):(solo?'Que disfrutes la función.':'Que disfruten la función.'),canMore=m.synopsis&&m.synopsis!=='Sin sinopsis disponible.'&&m.synopsis.length>75;html='<div class="final-showcase">'+head(ft,fsub)+'<div class="final-card-stage"><div class="final-card-aura" aria-hidden="true"></div><div class="movie-card final-movie-card">'+poster(m,'','vote','high')+'<div class="movie-info"><div class="movie-title-row"><h2>'+esc(m.title)+'</h2>'+ratingBadge(m)+'</div><div class="meta">'+esc(mediaMeta(m))+' '+statusBadge(m)+'</div>'+(m.genres?.length?'<div class="pills">'+m.genres.map(g=>'<span class="pill">'+esc(g)+'</span>').join('')+'</div>':'')+'<p>'+esc(m.synopsis||'Sin sinopsis disponible.')+'</p>'+(canMore?'<button class="read-more" onclick="showSynopsis()">Seguir leyendo</button>':'')+'</div></div></div>'+watchStripHtml(s)+'</div>'+foot(watchFootHtml(s));break}
+ case 'final':{const m=s.chosen;if(!m){page='matches';render();return}const solo=s.mode==='solo',isUnanimous=!solo&&!!s.tiebreak?.unanimous,uKey=s.id+':'+s.round+':'+m.id,playFx=isUnanimous&&celebratedUnanimous!==uKey;if(playFx)celebratedUnanimous=uKey;const ft=s.mediaType==='tv'?'¡Serie elegida!':s.mediaType==='doc'?'¡Documental elegido!':s.mediaType==='reality'?'¡Reality elegido!':'¡Película elegida!',fsub=s.mediaType==='tv'?(solo?'Que disfrutes la serie.':'Que disfruten la serie.'):s.mediaType==='doc'?(solo?'Que disfrutes el documental.':'Que disfruten el documental.'):s.mediaType==='reality'?(solo?'Que disfrutes el reality.':'Que disfruten el reality.'):(solo?'Que disfrutes la función.':'Que disfruten la función.'),canMore=m.synopsis&&m.synopsis!=='Sin sinopsis disponible.'&&m.synopsis.length>75;html='<div class="final-showcase'+(playFx?' play-fx':'')+'">'+(isUnanimous?'<div class="unanimous-pill" role="status">✦ ¡100% de acuerdo! Todos coincidieron</div>':'')+head(ft,fsub)+'<div class="final-card-stage">'+(playFx?unanimousBurstHtml():'')+'<div class="final-card-aura" aria-hidden="true"></div><div class="movie-card final-movie-card">'+poster(m,'','vote','high')+'<div class="movie-info"><div class="movie-title-row"><h2>'+esc(m.title)+'</h2>'+ratingBadge(m)+'</div><div class="meta">'+esc(mediaMeta(m))+' '+statusBadge(m)+'</div>'+(m.genres?.length?'<div class="pills">'+m.genres.map(g=>'<span class="pill">'+esc(g)+'</span>').join('')+'</div>':'')+'<p>'+esc(m.synopsis||'Sin sinopsis disponible.')+'</p>'+(canMore?'<button class="read-more" onclick="showSynopsis()">Seguir leyendo</button>':'')+'</div></div></div>'+watchStripHtml(s)+'</div>'+foot(watchFootHtml(s));break}
  case 'empty':html=emptyStateView(s);break;
  case 'insufficient':html=head('Falta un participante','Se requieren al menos dos personas para continuar.')+foot((s.me.host?btn('Reiniciar con otras categorías',"act('new_preferences')"):'<p class="hint">Esperando al anfitrión.</p>'));break;
  case 'gone':html=head(s?.mode==='solo'?'Tu selección ya no está disponible':'La sala ya no está disponible',s?.mode==='solo'?'La sesión terminó o expiró.':error||'El anfitrión cerró la sala o expiró.')+foot(btn('Volver al inicio','home()'));break;

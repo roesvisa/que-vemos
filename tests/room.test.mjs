@@ -210,7 +210,7 @@ tbS2=await tbReq2('tiebreak_start',tbHost);
 const winId=tbS2.matches[0].id;
 await tbReq2('tiebreak_vote',tbHost,{movie:winId});
 tbS2=await tbReq2('tiebreak_vote',tbGuest,{movie:winId});
-assert.equal(tbS2.tiebreak.active,false);assert.equal(tbS2.tiebreak.tied,false);assert.equal(tbS2.tiebreak.unanimous,true);assert.equal(tbS2.tiebreak.winnerVotes,2);assert.equal(tbS2.tiebreak.winnerTotal,2);assert.equal(tbS2.chosen.id,winId);
+assert.equal(tbS2.tiebreak.active,false);assert.equal(tbS2.tiebreak.tied,false);assert.equal(tbS2.tiebreak.unanimous,true);assert.equal(tbS2.tiebreak.winnerVotes,2);assert.equal(tbS2.tiebreak.winnerTotal,2);assert.equal(tbS2.chosen.id,winId);assert.equal(tbS2.phase,'final');
 await tbReq2('close',tbHost);
 console.log('PASS: desempate votando (privacidad, cancelar, empate a 2 y ganador único).');
 

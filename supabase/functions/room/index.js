@@ -143,11 +143,29 @@ async function catalog(s,token){if(!token){const all=fallback.filter(m=>!s.seen.
  const coreCand=sorted.slice(0,coreLimit);
  const discCand=shuffle(sorted.slice(coreLimit)).slice(0,discLimit);
  const hasNonLatin=s=>/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(String(s||''));
+ const trCache=new Map();
+ async function translateEnToEs(key,text){
+  const clean=String(text||'').trim().slice(0,480);
+  if(!clean)return '';
+  if(trCache.has(key))return trCache.get(key);
+  try{
+   const u='https://api.mymemory.translated.net/get?q='+encodeURIComponent(clean)+'&langpair=en|es';
+   const r=await fetch(u,{signal:AbortSignal.timeout(2500)});
+   if(!r.ok)return clean;
+   const d=await r.json();
+   const out=String(d?.responseData?.translatedText||'').trim();
+   if(!out||/MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(out))return clean;
+   if(trCache.size>500)trCache.clear();
+   trCache.set(key,out);
+   return out;
+  }catch{return clean}
+ }
  const fetchDetail=async m=>{
   const path=(isTv?'tv/':'movie/')+m.id;
   const d=await tmdb(path,{language:'es-MX'},token);
   let title=isTv?(d.name||d.original_name||m.title):(d.title||m.title);
   let overview=String(d.overview||'').trim();
+  let usedEnOverview=false;
   for(const lang of ['es-ES','en-US']){
    if(overview&&!hasNonLatin(title))break;
    const fb=await tmdb(path,{language:lang},token).catch(()=>null);
@@ -155,8 +173,9 @@ async function catalog(s,token){if(!token){const all=fallback.filter(m=>!s.seen.
    const fbTitle=isTv?(fb.name||fb.original_name||''):(fb.title||'');
    const fbOver=String(fb.overview||'').trim();
    if(hasNonLatin(title)&&fbTitle&&!hasNonLatin(fbTitle))title=fbTitle;
-   if(!overview&&fbOver)overview=fbOver;
+   if(!overview&&fbOver){overview=fbOver;if(lang==='en-US')usedEnOverview=true}
   }
+  if(overview&&usedEnOverview)overview=await translateEnToEs(path,overview);
   const synopsis=overview||'Sin sinopsis disponible.';
   if(isTv)return {...m,title,synopsis,minutes:0,seasons:d.number_of_seasons||0,episodes:d.number_of_episodes||0,status:d.status||'',inProduction:!!d.in_production,genres:mapTvGenres((d.genres||[]).map(g=>g.id))};
   return {...m,title,synopsis,minutes:d.runtime||0,genres:(d.genres||[]).map(g=>genreNames[g.id]).filter(Boolean)};
@@ -182,8 +201,13 @@ function resolveTiebreak(s){
  const max=Math.max(0,...counts.values());
  const winners=s.matches.filter(m=>(counts.get(String(m.id))||0)===max);
  if(winners.length===1){
+  const unanimous=max===s.people.length;
   s.chosen=winners[0];s.draw=null;s.lastPickSource='tiebreak';
-  s.tiebreak={active:false,tied:false,count:1,unanimous:max===s.people.length,winnerVotes:max,winnerTotal:s.people.length};
+  s.tiebreak={active:false,tied:false,count:1,unanimous,winnerVotes:max,winnerTotal:s.people.length};
+  if(unanimous){
+   s.phase='final';
+   trackEvent({session_id:sid(s),event_type:'movie_final',mode:s.mode,duration:s.duration,people_count:s.people.length,round_num:s.round,picked_via:'tiebreak'},s);
+  }
  }else{
   s.matches=winners;s.chosen=null;s.draw=null;
   s.tiebreak={active:false,tied:true,count:winners.length};
@@ -203,7 +227,7 @@ function computeMajority(s){
  return movies.length?{count:best,total:s.people.length,movies}:null;
 }
 const wantLimitFor=s=>(s.emptyCount||0)>=1?5:3;
-function view(s,p,id,expires){const now=Date.now(),draw=activeDraw(s,now);const tb=s.tiebreak?{active:!!s.tiebreak.active,tied:!!s.tiebreak.tied,unanimous:!!s.tiebreak.unanimous,winnerVotes:s.tiebreak.winnerVotes||0,winnerTotal:s.tiebreak.winnerTotal||0,count:s.tiebreak.count||0,votedCount:s.tiebreak.votes?s.people.filter(q=>Object.hasOwn(s.tiebreak.votes,q.id)).length:0,totalCount:s.people.length,myVote:s.tiebreak.votes?(s.tiebreak.votes[p.id]??null):null}:null;const maj=s.phase==='results'&&!s.matches.length?computeMajority(s):null;const matchNames=s.phase==='results'&&s.majorityUsed?Object.fromEntries(s.matches.map(m=>[String(m.id),s.people.filter(q=>q.votes[String(m.id)]===true).map(q=>q.name)])):null;return {id,expires,phase:s.phase,mode:s.mode==='solo'?'solo':'group',mediaType:['tv','doc','reality'].includes(s.mediaType)?s.mediaType:'movie',maxSeasons:s.maxSeasons||0,isTest:!!s.isTest,duration:s.duration,providers:normalizeProviders(s.providers),source:s.source,round:s.round,emptyCount:s.emptyCount||0,wantLimit:wantLimitFor(s),genreSeed:s.genreSeed||0,people:s.people.map(q=>({id:q.id,name:q.name,confirmed:!!q.prefs,voted:allVoted(s,q),host:q.id===s.host})),me:{id:p.id,host:p.id===s.host,confirmed:!!p.prefs,prefs:p.prefs||null,votes:p.votes},movies:s.phase==='voting'?s.movies:[],matches:['results','final'].includes(s.phase)?s.matches:[],chosen:draw?null:s.chosen||null,draw:draw?{...draw,serverNow:now}:null,tiebreak:tb,majority:maj?{count:maj.count,total:maj.total,optionsCount:maj.movies.length}:null,majorityUsed:s.majorityUsed||null,matchNames}}
+function view(s,p,id,expires){const now=Date.now(),draw=activeDraw(s,now);const tb=s.tiebreak?{active:!!s.tiebreak.active,tied:!!s.tiebreak.tied,unanimous:!!s.tiebreak.unanimous,winnerVotes:s.tiebreak.winnerVotes||0,winnerTotal:s.tiebreak.winnerTotal||0,count:s.tiebreak.count||0,votedCount:s.tiebreak.votes?s.people.filter(q=>Object.hasOwn(s.tiebreak.votes,q.id)).length:0,totalCount:s.people.length,myVote:s.tiebreak.votes?(s.tiebreak.votes[p.id]??null):null}:null;const maj=s.phase==='results'&&!s.matches.length?computeMajority(s):null;const matchNames=s.phase==='results'&&s.majorityUsed?Object.fromEntries(s.matches.map(m=>[String(m.id),s.people.filter(q=>q.votes[String(m.id)]===true).map(q=>q.name)])):null;return {id,expires,phase:s.phase,mode:s.mode==='solo'?'solo':'group',mediaType:['tv','doc','reality'].includes(s.mediaType)?s.mediaType:'movie',maxSeasons:s.maxSeasons||0,isTest:!!s.isTest,duration:s.duration,providers:normalizeProviders(s.providers),source:s.source,round:s.round,emptyCount:s.emptyCount||0,wantLimit:wantLimitFor(s),genreSeed:s.genreSeed||0,people:s.people.map(q=>({id:q.id,name:q.name,confirmed:!!q.prefs,voted:allVoted(s,q),host:q.id===s.host})),me:{id:p.id,host:p.id===s.host,confirmed:!!p.prefs,prefs:p.prefs||null,votes:p.votes},movies:s.phase==='voting'?s.movies:[],matches:['results','final'].includes(s.phase)?s.matches:[],chosen:draw?null:s.chosen||null,draw:draw?{...draw,serverNow:now}:null,tiebreak:tb,majority:maj?{count:maj.count,total:maj.total,optionsCount:maj.movies.length}:null,majorityUsed:s.majorityUsed||null,matchNames,watchLinks:s.phase==='final'&&s.watchLinks?.chosenId===String(s.chosen?.id)?s.watchLinks:null}}
 function uniform(n){const a=new Uint32Array(1),max=Math.floor(2**32/n)*n;do{crypto.getRandomValues(a)}while(a[0]>=max);return a[0]%n}
 const MAX_ROUNDS=10,CATALOG_COOLDOWN_MS=3000,MAX_BODY_BYTES=8000;
 const DEFAULT_ORIGINS=['https://que-vemos-peliculas.vercel.app','https://en-comun-peliculas.vercel.app','https://que-vemos-roesvisa.vercel.app','http://localhost:3000','http://127.0.0.1:3000'];
