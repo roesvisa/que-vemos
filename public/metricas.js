@@ -7,6 +7,7 @@ const durLabels = { 90: 'Hasta 1 h 30', 120: 'Hasta 2 h', long: 'Más de 2 h', a
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const SECTION_DEFS = [
+  { id: 'watchmode', title: 'Créditos Watchmode', what: 'Saldo mensual en tiempo real consultado directo a Watchmode (/v1/status/, sin descontar créditos).', use: 'Te avisa cuánto cupo te queda para enlaces directos de streaming antes de llegar al límite gratuito.' },
   { id: 'kpis', title: 'Resumen KPI', what: 'Foto general: éxito global, tiempo hasta elegir, rondas sin coincidencias y actividad reciente.', use: 'Te dice de un vistazo si la app se usa y si cumple su promesa de decidir rápido.' },
   { id: 'funnel', title: 'Embudo de conversión (%)', what: 'Porcentaje de sesiones que avanzan en cada etapa, desde crear la sala hasta confirmar la película.', use: 'Muestra el paso exacto donde más usuarios abandonan para priorizar mejoras.' },
   { id: 'segments', title: 'Solo / Pareja / Grupo', what: 'Compara sesiones, tasa de éxito, tiempo medio y rondas promedio según tamaño del grupo.', use: 'Responde si las parejas (2) se ponen de acuerdo más rápido que los grupos (3+).' },
@@ -183,6 +184,26 @@ function renderDashboard(data, key) {
       '</div></section>'
     : '';
 
+  const wm = data.watchmode;
+  const wmDef = SECTION_DEFS.find(s => s.id === 'watchmode');
+  let wmBody = '<p class="tiny" style="margin:6px 0 0">WATCHMODE_API_KEY no configurada en Supabase.</p>';
+  if (wm?.configured && wm.error) {
+    wmBody = '<p class="tiny" style="margin:6px 0 0">No se pudo consultar Watchmode (' + esc(wm.error) + ').</p>';
+  } else if (wm?.configured && Number.isFinite(wm.remaining)) {
+    const pctLeft = wm.quota > 0 ? Math.round((wm.remaining / wm.quota) * 100) : 0;
+    const pctUsed = wm.quota > 0 ? Math.min(100, Math.round((wm.used / wm.quota) * 100)) : 0;
+    const low = pctLeft <= 20;
+    wmBody =
+      '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:6px 0 10px">' +
+      '<div><strong style="font-size:32px;line-height:1;color:' + (low ? '#FF2E93' : '#D4FF00') + '">' + wm.remaining.toLocaleString('es-CL') + '</strong> <span class="tiny">créditos disponibles</span></div>' +
+      '<span class="tiny">' + wm.used.toLocaleString('es-CL') + ' usados de ' + wm.quota.toLocaleString('es-CL') + ' (' + pctLeft + '% libre)</span>' +
+      '</div>' +
+      '<div class="bar-track" style="height:10px"><div class="bar-fill ' + (low ? 'pink' : '') + '" style="width:' + pctUsed + '%"></div></div>';
+  }
+  const wmHtml = !hidden.has('watchmode')
+    ? '<section class="metrics-section" style="margin-bottom:18px"><div class="section-head-row"><h2>Créditos Watchmode</h2>' + infoBtn('watchmode') + '</div>' + infoBox(wmDef) + wmBody + '</section>'
+    : '';
+
   const kpiDef = SECTION_DEFS.find(s => s.id === 'kpis');
   const kpiHtml = !hidden.has('kpis')
     ? '<div class="kpi-header"><span>Resumen general</span>' + infoBtn('kpis') + '</div>' + infoBox(kpiDef) +
@@ -198,7 +219,7 @@ function renderDashboard(data, key) {
       '</div>'
     : '';
 
-  const visibleCharts = SECTION_DEFS.filter(s => s.id !== 'kpis' && !hidden.has(s.id)).map(s => sectionHtml[s.id]).join('');
+  const visibleCharts = SECTION_DEFS.filter(s => s.id !== 'kpis' && s.id !== 'watchmode' && !hidden.has(s.id)).map(s => sectionHtml[s.id]).join('');
 
   root.innerHTML =
     '<header class="metrics-head">' +
@@ -213,6 +234,7 @@ function renderDashboard(data, key) {
     '</header>' +
     '<p class="tiny" style="margin:-10px 0 18px">Actualizado: ' + esc(updated) + ' · Eventos: ' + data.sampleSize + ' · Sesiones únicas: ' + (t.distinctSessions || 0) + '</p>' +
     settingsPanel +
+    wmHtml +
     kpiHtml +
     (visibleCharts ? '<div class="sections-grid">' + visibleCharts + '</div>' : '<p class="tiny">Todas las secciones están ocultas. Ábrelas desde «Configurar».</p>');
 

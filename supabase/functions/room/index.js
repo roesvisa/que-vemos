@@ -168,9 +168,24 @@ function computeProximity(s){
  if(hashes.size>1)return 'same_city';
  return null;
 }
+async function fetchWatchmodeQuota(){
+ const apiKey=Deno.env.get('WATCHMODE_API_KEY');
+ if(!apiKey)return {configured:false};
+ try{
+  const r=await fetch('https://api.watchmode.com/v1/status/',{headers:{'X-API-Key':apiKey},signal:AbortSignal.timeout(5000)});
+  if(!r.ok){console.error('watchmode status endpoint',r.status);return {configured:true,error:'HTTP '+r.status}}
+  const d=await r.json();
+  const quota=Number(d?.quota),used=Number(d?.quotaUsed);
+  if(!Number.isFinite(quota)||!Number.isFinite(used))return {configured:true,error:'Respuesta inválida'};
+  return {configured:true,quota,used,remaining:Math.max(0,quota-used)};
+ }catch(e){console.error('watchmode status fail',e?.name);return {configured:true,error:'Sin conexión'}}
+}
 async function adminMetrics(){
  const {url,key}=dbConfig();
- const r=await fetch(url+'/rest/v1/analytics_events?select=session_id,event_type,mode,duration,people_count,want,avoid,year_min,round_num,matches_count,draw_kind,picked_via,country,city,metadata,created_at&order=created_at.desc&limit=5000',{headers:{apikey:key,Authorization:'Bearer '+key},signal:AbortSignal.timeout(8000)});
+ const [r,watchmode]=await Promise.all([
+  fetch(url+'/rest/v1/analytics_events?select=session_id,event_type,mode,duration,people_count,want,avoid,year_min,round_num,matches_count,draw_kind,picked_via,country,city,metadata,created_at&order=created_at.desc&limit=5000',{headers:{apikey:key,Authorization:'Bearer '+key},signal:AbortSignal.timeout(8000)}),
+  fetchWatchmodeQuota()
+ ]);
  if(!r.ok){console.error('metrics status',r.status);err('No pudimos leer las métricas. ¿Ya ejecutaste la migración de analytics_events?',503)}
  const rows=await r.json();
  const now=Date.now(),day=86400000,week=7*day;
@@ -329,7 +344,8 @@ async function adminMetrics(){
   platformsSelected:sortDesc(platformsSelected),
   platformsOpened:sortDesc(platformsOpened),
   whatsappShares:{total:waTotal,uniqueSessions:waSessions.size},
-  proximity:proximityCounts
+  proximity:proximityCounts,
+  watchmode
  };
 }
 async function adminResetMetrics(){
