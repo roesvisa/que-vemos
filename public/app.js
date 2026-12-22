@@ -195,7 +195,7 @@ const platformList=[
 ];
 const platformLabels=Object.fromEntries(platformList);
 const specificPlatformKeys=platformList.slice(1).map(([k])=>k);
-const tvOnlyGenres=['Acción','Aventura','Animación','Comedia','Crimen','Documental','Drama','Fantasía','Misterio','Ciencia ficción','Bélica','Western','Familia'];
+const tvOnlyGenres=['Acción','Aventura','Animación','Comedia','Crimen','Documental','Drama','Fantasía','Misterio','Ciencia ficción','Bélica','Western','Familia','Reality'];
 const tvStatusMap={'Ended':['Finalizada','ended'],'Returning Series':['En emisión','airing'],'Canceled':['Cancelada','canceled'],'In Production':['En producción','airing'],'Planned':['Planeada','airing']};
 function statusBadge(m){
  if(m?.mediaType!=='tv'||!m?.status)return '';
@@ -292,6 +292,7 @@ const genreShapes={
   'Suspenso':'<path d="M2 12h4l3-7 3 14 3-10 3 3h4"/>',
   'Bélica':'<path d="M12 3 4 6v6c0 5 4 8 8 9 4-1 8-4 8-9V6zM8 12h8M12 8v8"/>',
   'Western':'<path d="m12 3 2.5 5.5 6 .5-4.5 4 1.5 6-5.5-3-5.5 3 1.5-6L3.5 9l6-.5z"/>',
+  'Reality':'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8M12 18v3M9 10l3 2 3-2"/>',
   'Familia':'<circle cx="8" cy="7" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M2 20v-2a6 6 0 0 1 12 0v2M15 15a5 5 0 0 1 7 5"/>'
 };
 function genreGrid(list,items=genres,max=3) {

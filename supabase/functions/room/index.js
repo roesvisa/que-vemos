@@ -21,9 +21,9 @@ const validToken=t=>typeof t==='string'&&/^[a-f0-9]{64}$/.test(t);
 const uuid=t=>typeof t==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t);
 async function hash(t){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))),x=>x.toString(16).padStart(2,'0')).join('')}
 function person(name,key){return {id:crypto.randomUUID(),name:name.trim(),key,prefs:null,votes:{}}}
-function validPrefs(p,wantLimit=3){return p&&Array.isArray(p.want)&&Array.isArray(p.avoid)&&p.want.length>=1&&p.want.length<=wantLimit&&new Set(p.want).size===p.want.length&&p.avoid.length<=3&&new Set(p.avoid).size===p.avoid.length&&[...p.want,...p.avoid].every(g=>Object.hasOwn(genres,g))&&!p.want.some(g=>p.avoid.includes(g))&&Number.isInteger(p.year)&&(p.year===0||(p.year>=1940&&p.year<=2020&&p.year%10===0))}
-const tvGenreIds={Acción:10759,Aventura:10759,Animación:16,Comedia:35,Crimen:80,Documental:99,Drama:18,Fantasía:10765,Misterio:9648,'Ciencia ficción':10765,Bélica:10768,Western:37,Familia:10751};
-const tvGenreNames={10759:['Acción','Aventura'],16:['Animación'],35:['Comedia'],80:['Crimen'],99:['Documental'],18:['Drama'],10765:['Fantasía','Ciencia ficción'],9648:['Misterio'],10768:['Bélica'],37:['Western'],10751:['Familia']};
+function validPrefs(p,wantLimit=3){return p&&Array.isArray(p.want)&&Array.isArray(p.avoid)&&p.want.length>=1&&p.want.length<=wantLimit&&new Set(p.want).size===p.want.length&&p.avoid.length<=3&&new Set(p.avoid).size===p.avoid.length&&[...p.want,...p.avoid].every(g=>Object.hasOwn(genres,g)||Object.hasOwn(tvGenreIds,g))&&!p.want.some(g=>p.avoid.includes(g))&&Number.isInteger(p.year)&&(p.year===0||(p.year>=1940&&p.year<=2020&&p.year%10===0))}
+const tvGenreIds={Acción:10759,Aventura:10759,Animación:16,Comedia:35,Crimen:80,Documental:99,Drama:18,Fantasía:10765,Misterio:9648,'Ciencia ficción':10765,Bélica:10768,Western:37,Familia:10751,Reality:10764};
+const tvGenreNames={10759:['Acción','Aventura'],16:['Animación'],35:['Comedia'],80:['Crimen'],99:['Documental'],18:['Drama'],10765:['Fantasía','Ciencia ficción'],9648:['Misterio'],10768:['Bélica'],37:['Western'],10751:['Familia'],10764:['Reality']};
 const mapTvGenres=ids=>[...new Set((ids||[]).flatMap(id=>tvGenreNames[id]||[]))];
 function eligible(m,s){const isTv=s.mediaType==='tv';const seasonsOk=!isTv||!s.maxSeasons||(m.seasons>0&&m.seasons<=s.maxSeasons);return m.year>=Math.max(...s.people.map(p=>p.prefs.year))&&(isTv||s.duration==='any'||(m.minutes>0&&(s.duration==='long'?m.minutes>120:m.minutes<=Number(s.duration))))&&seasonsOk&&!s.people.some(p=>m.genres.some(g=>p.prefs.avoid.includes(g)))&&s.people.every(p=>p.prefs.want.some(g=>m.genres.includes(g)))}
 const ROUND_SIZE=10,CORE_SIZE=7;
@@ -200,7 +200,7 @@ async function adminMetrics(range='all'){
  const hourFmt=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Santiago',hour:'2-digit',hour12:false});
  const dayFmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/Santiago',weekday:'short'});
  const dayMap={Mon:0,Tue:1,Wed:2,Thu:3,Fri:4,Sat:5,Sun:6};
- for(const g of Object.keys(genres)){want[g]=0;avoid[g]=0}
+ for(const g of new Set([...Object.keys(genres),...Object.keys(tvGenreIds)])){want[g]=0;avoid[g]=0}
  let peopleGroupSum=0,peopleGroupCount=0,matchesSum=0,matchesCount=0;
  const ensureSession=id=>{
   if(!sessions.has(id))sessions.set(id,{mode:null,maxPeople:0,createdAt:null,finalAt:null,finalRound:null,stages:new Set(),emptyAts:[],roundStartedAts:[],matchedAts:[]});
