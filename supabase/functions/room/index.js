@@ -71,7 +71,25 @@ async function catalog(s,token){if(!token){const all=fallback.filter(m=>!s.seen.
  const discLimit=isTv&&s.maxSeasons?18:12;
  const coreCand=sorted.slice(0,coreLimit);
  const discCand=shuffle(sorted.slice(coreLimit)).slice(0,discLimit);
- const fetchDetail=async m=>{if(isTv){const d=await tmdb('tv/'+m.id,{language:'es-MX'},token);return {...m,minutes:0,seasons:d.number_of_seasons||0,episodes:d.number_of_episodes||0,status:d.status||'',inProduction:!!d.in_production,genres:mapTvGenres((d.genres||[]).map(g=>g.id))}}const d=await tmdb('movie/'+m.id,{language:'es-MX'},token);return {...m,minutes:d.runtime||0,genres:(d.genres||[]).map(g=>genreNames[g.id]).filter(Boolean)}};
+ const hasNonLatin=s=>/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(String(s||''));
+ const fetchDetail=async m=>{
+  const path=(isTv?'tv/':'movie/')+m.id;
+  const d=await tmdb(path,{language:'es-MX'},token);
+  let title=isTv?(d.name||d.original_name||m.title):(d.title||m.title);
+  let overview=String(d.overview||'').trim();
+  for(const lang of ['es-ES','en-US']){
+   if(overview&&!hasNonLatin(title))break;
+   const fb=await tmdb(path,{language:lang},token).catch(()=>null);
+   if(!fb)continue;
+   const fbTitle=isTv?(fb.name||fb.original_name||''):(fb.title||'');
+   const fbOver=String(fb.overview||'').trim();
+   if(hasNonLatin(title)&&fbTitle&&!hasNonLatin(fbTitle))title=fbTitle;
+   if(!overview&&fbOver)overview=fbOver;
+  }
+  const synopsis=overview||'Sin sinopsis disponible.';
+  if(isTv)return {...m,title,synopsis,minutes:0,seasons:d.number_of_seasons||0,episodes:d.number_of_episodes||0,status:d.status||'',inProduction:!!d.in_production,genres:mapTvGenres((d.genres||[]).map(g=>g.id))};
+  return {...m,title,synopsis,minutes:d.runtime||0,genres:(d.genres||[]).map(g=>genreNames[g.id]).filter(Boolean)};
+ };
  const fetchBatch=async(cands,target)=>{const out=[];for(let i=0;i<cands.length&&out.length<target;i+=5){const batch=await Promise.all(cands.slice(i,i+5).map(fetchDetail));out.push(...batch.filter(m=>eligible(m,s)))}return out};
  const coreDetails=await fetchBatch(coreCand,ROUND_SIZE);
  const discTarget=Math.max(0,ROUND_SIZE-Math.min(coreDetails.length,CORE_SIZE));
