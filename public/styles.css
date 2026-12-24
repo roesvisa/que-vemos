@@ -157,6 +157,10 @@ input {width:100%;background:var(--panel);border:1px solid var(--line-control);b
 .movie-info .pill {background:rgba(20,27,45,.76);border-color:rgba(142,155,181,.38)}
 .movie-info p {font-size:13px;margin:0;line-height:1.45;color:#E3E9F4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .read-more {display:inline-flex;align-items:center;background:none;color:var(--accent);padding:8px 4px;font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:40px}
+.movie-card-actions {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:2px}
+.trailer-btn {margin-left:auto;display:inline-flex;align-items:center;gap:6px;background:rgba(20,27,45,.82);color:var(--text);border:1px solid rgba(212,255,0,.55);border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700;min-height:36px;cursor:pointer;white-space:nowrap}
+.trailer-btn svg {color:var(--accent);flex:none}
+.trailer-btn:hover {background:rgba(212,255,0,.14);border-color:var(--accent)}
 .vote {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;flex:none}
 .vote button {min-height:54px;min-width:0;padding:0 10px;white-space:nowrap;border-radius:999px;font-family:var(--display);font-weight:800;font-size:clamp(13px,4vw,17px);letter-spacing:.015em;display:flex;align-items:center;justify-content:center;gap:7px}
 .vote button svg {width:20px;height:20px}
@@ -511,3 +515,22 @@ input {width:100%;background:var(--panel);border:1px solid var(--line-control);b
 .credits-source .tmdb-notice {font-size:12px;color:var(--muted)}
 .page-home .credits {margin-top:8px}
 @media(min-width:700px){.overlay:has(.credits-dialog){align-items:center}.credits-dialog{border-radius:26px}}
+.trailer-overlay {align-items:center;padding:12px}
+.trailer-dialog {width:min(96vw,960px);max-height:96dvh;border-radius:22px;padding:14px 14px max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.trailer-heading {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.trailer-heading h2 {margin:0;font-size:clamp(16px,4.2vw,20px);line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.trailer-heading-actions {display:flex;align-items:center;gap:6px;flex:none}
+.trailer-frame-wrap {position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;border:1px solid var(--line);flex:none}
+.trailer-frame-wrap iframe {position:absolute;inset:0;width:100%;height:100%;border:0}
+.trailer-footer {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.trailer-yt-link {display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 14px;border-radius:999px;background:rgba(212,255,0,.14);border:1px solid rgba(212,255,0,.6);color:var(--accent);font-size:13px;font-weight:700;text-decoration:none;min-height:42px;white-space:nowrap}
+.trailer-yt-link:hover {background:rgba(212,255,0,.22)}
+.trailer-close-btn {width:auto;min-height:42px;padding:10px 18px;border-radius:999px;margin-left:auto}
+.trailer-dialog:fullscreen {width:100vw;height:100dvh;max-height:none;border-radius:0;border:0;background:#000;padding:10px max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));justify-content:center}
+.trailer-dialog:fullscreen .trailer-frame-wrap {flex:1;aspect-ratio:auto;min-height:0;border:0;border-radius:10px}
+@media(orientation:landscape) and (max-height:600px){
+ .trailer-overlay {padding:6px}
+ .trailer-dialog {width:min(98vw,calc((100dvh - 102px) * 16 / 9));max-height:98dvh;padding:8px 12px max(8px,env(safe-area-inset-bottom));gap:8px;border-radius:16px}
+ .trailer-heading h2 {font-size:15px}
+ .trailer-yt-link,.trailer-close-btn {min-height:34px;padding:6px 12px;font-size:12px}
+}

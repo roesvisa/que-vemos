@@ -358,8 +358,55 @@ function showSynopsis() {
   if(!m||busy||voteAnimating||voteDragging)return;
   openModal('<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="dialog synopsis-dialog" role="dialog" aria-modal="true" aria-labelledby="synopsis-title"><h2 id="synopsis-title">'+esc(m.title)+'</h2><p>'+esc(m.synopsis||'Sinopsis no disponible.')+'</p>'+btn('Cerrar','closeModal()','secondary')+'</div></div>');
 }
+const trailerPlayIcon='<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5L7 4.5z"/></svg>';
+const trailerRotateIcon='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M12 3a9 9 0 0 1 8.5 6"/><path d="M20.5 5v4h-4"/></svg>';
+const trailerExternalIcon='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5"/><path d="M19 5l-9 9"/><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"/></svg>';
+const validTrailerKey=k=>typeof k==='string'&&/^[A-Za-z0-9_-]{6,20}$/.test(k);
+function showTrailer(){
+  const m=page==='preview'?localChoice:['picked','final'].includes(page)?snapshot?.chosen:snapshot?.movies.find(x=>!Object.hasOwn(snapshot.me.votes,String(x.id)));
+  if(!m||!validTrailerKey(m.trailer)||busy||voteAnimating||voteDragging)return;
+  const key=encodeURIComponent(m.trailer);
+  const embedUrl='https://www.youtube-nocookie.com/embed/'+key+'?autoplay=1&rel=0&playsinline=1';
+  const ytUrl='https://www.youtube.com/watch?v='+key;
+  openModal(
+    '<div class="overlay trailer-overlay" onclick="if(event.target===this)closeModal()">'
+    +'<div class="dialog trailer-dialog" role="dialog" aria-modal="true" aria-labelledby="trailer-title">'
+    +'<div class="trailer-heading">'
+    +'<h2 id="trailer-title">'+esc(m.title)+'</h2>'
+    +'<div class="trailer-heading-actions">'
+    +'<button type="button" class="icon trailer-rotate" aria-label="Pantalla completa y girar en horizontal" title="Girar / pantalla completa" onclick="toggleTrailerRotate()">'+trailerRotateIcon+'</button>'
+    +'<button type="button" class="icon trailer-close" aria-label="Cerrar tráiler" onclick="closeModal()">'+crossIcon+'</button>'
+    +'</div></div>'
+    +'<div class="trailer-frame-wrap">'
+    +'<iframe src="'+embedUrl+'" title="Tráiler de '+esc(m.title)+'" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>'
+    +'</div>'
+    +'<div class="trailer-footer">'
+    +'<a class="trailer-yt-link" href="'+ytUrl+'" target="_blank" rel="noopener noreferrer">'+trailerPlayIcon+' Ver en YouTube '+trailerExternalIcon+'</a>'
+    +'<button type="button" class="secondary trailer-close-btn" onclick="closeModal()">Cerrar</button>'
+    +'</div></div></div>',
+    '.trailer-close'
+  );
+}
+async function toggleTrailerRotate(){
+  const box=modal.querySelector('.trailer-dialog');
+  if(!box)return;
+  const isFull=document.fullscreenElement===box||document.fullscreenElement===modal.querySelector('iframe');
+  try{
+    if(isFull){
+      await document.exitFullscreen?.();
+      screen.orientation?.unlock?.();
+    }else if(box.requestFullscreen){
+      await box.requestFullscreen();
+      if(screen.orientation?.lock)await screen.orientation.lock('landscape').catch(()=>{});
+    }
+  }catch{}
+}
 const invite=()=>location.origin+'/sala/'+encodeURIComponent(roomId)+(isTestSession()?'?prueba=1':'');
 function closeModal(){
+ try{
+  if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
+  screen.orientation?.unlock?.();
+ }catch{}
  modal.innerHTML='';
  root.inert=false;
  if(lastModalTrigger?.isConnected)lastModalTrigger.focus({preventScroll:true});
@@ -626,7 +673,11 @@ function ratingBadge(m){
 // The next card stays mounted while the current card exits and the vote is saved.
 function movieCard(m,front=true){
  const canMore=m.synopsis&&m.synopsis!=='Sin sinopsis disponible.'&&m.synopsis.length>75;
- return '<div '+(front?'id="movie"':'id="next-movie" aria-hidden="true" inert')+' class="movie-card '+(front?'movie-front':'movie-next')+'">'+(front?'<div class="swipe-stamp stamp-yes" aria-hidden="true">¡ME INTERESA!</div><div class="swipe-stamp stamp-no" aria-hidden="true">PASO</div>':'')+poster(m,'','vote',front?'high':'auto')+'<div class="movie-info"><div class="movie-title-row"><h2>'+esc(m.title)+'</h2>'+ratingBadge(m)+'</div><div class="meta">'+esc(mediaMeta(m))+' '+statusBadge(m)+'</div><div class="pills">'+m.genres.map(g=>'<span class="pill">'+esc(g)+'</span>').join('')+'</div><p>'+esc(m.synopsis)+'</p>'+(canMore?(front?'<button class="read-more" onclick="showSynopsis()">Seguir leyendo</button>':'<span class="read-more">Seguir leyendo</span>'):'')+'</div></div>';
+ const hasTrailer=validTrailerKey(m.trailer);
+ const moreHtml=canMore?(front?'<button type="button" class="read-more" onclick="showSynopsis()">Seguir leyendo</button>':'<span class="read-more">Seguir leyendo</span>'):'';
+ const trailerHtml=hasTrailer?(front?'<button type="button" class="trailer-btn" onclick="showTrailer()">'+trailerPlayIcon+' Ver tráiler</button>':'<span class="trailer-btn">'+trailerPlayIcon+' Ver tráiler</span>'):'';
+ const actionsHtml=(moreHtml||trailerHtml)?'<div class="movie-card-actions">'+moreHtml+trailerHtml+'</div>':'';
+ return '<div '+(front?'id="movie"':'id="next-movie" aria-hidden="true" inert')+' class="movie-card '+(front?'movie-front':'movie-next')+'">'+(front?'<div class="swipe-stamp stamp-yes" aria-hidden="true">¡ME INTERESA!</div><div class="swipe-stamp stamp-no" aria-hidden="true">PASO</div>':'')+poster(m,'','vote',front?'high':'auto')+'<div class="movie-info"><div class="movie-title-row"><h2>'+esc(m.title)+'</h2>'+ratingBadge(m)+'</div><div class="meta">'+esc(mediaMeta(m))+' '+statusBadge(m)+'</div><div class="pills">'+m.genres.map(g=>'<span class="pill">'+esc(g)+'</span>').join('')+'</div><p>'+esc(m.synopsis)+'</p>'+actionsHtml+'</div></div>';
 }
 function swipeVisual(card,dx){
  const progress=Math.min(1,Math.abs(dx)/Math.max(card.clientWidth*.7,1));
